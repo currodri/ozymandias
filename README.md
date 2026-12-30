@@ -2,8 +2,9 @@
 
 Fast, modular analysis of RAMSES simulations in Python. Version 2 is under
 development: **reading, user-defined fields, maps, profiles, fluxes, gradients, gravity and
-ray-tracing work, the last also on Apple and NVIDIA GPUs; reading Ozymandias 1 and HaloMaker
-catalogues and storing results work; movies and the rest do not exist yet.**
+ray-tracing work, the last also on Apple and NVIDIA GPUs; so do reading
+catalogues and merger trees, storing results and exporting to other programs; halo finders, movies
+and the 3D viewer do not exist yet.**
 The Fortran version is on the `master` branch.
 
 ```bash

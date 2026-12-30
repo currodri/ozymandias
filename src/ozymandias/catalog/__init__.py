@@ -2,14 +2,15 @@
 
 from pathlib import Path
 
-from . import halomaker, ozy_v1
+from . import halomaker, ozy_v1, treemaker, velociraptor
 from .core import Catalog, Table
 from .match import assign, nearest
 from .store import Store
+from .tree import MergerTree
 
-READERS = {"ozy_v1": ozy_v1, "halomaker": halomaker}
+READERS = {"ozy_v1": ozy_v1, "halomaker": halomaker, "treemaker": treemaker, "velociraptor": velociraptor}
 
-__all__ = ["Catalog", "Table", "READERS", "Store", "assign", "nearest", "open_catalog"]
+__all__ = ["Catalog", "MergerTree", "Table", "READERS", "Store", "assign", "nearest", "open_catalog"]
 
 
 def open_catalog(path, format=None, **options):

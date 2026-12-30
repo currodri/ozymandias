@@ -188,20 +188,32 @@ def _lengths(columns, ds, lengths, path):
     if np.any(width != width[0]):
         raise ValueError("lengths='box' needs a cubic box")
     size = float(ds.quantity(width[0], "code_length").to_value("Mpc"))
+    for name in LENGTHS:
+        read = columns[name].read
+        columns[name] = Column(lambda read=read: read() * (width[0] / MPC), "code_length")
+    columns["position"] = Column(lambda: (0.5 + x) * width, "code_length")
+    rescale(columns, size)
+
+
+def rescale(columns, size):
+    """Correct what HaloMaker derived from lengths given as fractions of a box of ``size`` Mpc, which
+    is one number or one per halo."""
     old = dict(columns)
 
-    def change(name, unit, factor):
-        columns[name] = Column(lambda read=old[name].read: read() * factor, unit)
+    def change(name, factor):
+        def values(read=columns[name].read if name in columns else None):
+            x = read()
+            return x * (factor[:, None] if x.ndim == 2 and np.ndim(factor) else factor)
 
-    for name in LENGTHS:
-        change(name, "code_length", width[0] / MPC)
-    columns["position"] = Column(lambda: (0.5 + x) * width, "code_length")
-    change("angular_momentum", "Msun*Mpc*km/s", size / MPC)
-    change("profile_density", "Msun/Mpc**3", (MPC / size) ** 3)
+        if name in columns:
+            columns[name] = Column(values, old[name].unit)
+
+    change("angular_momentum", size / MPC)
+    change("profile_density", (MPC / size) ** 3)
     wrong = size / MPC  # HaloMaker's numbers are for a box of 1 of its Mpc
-    change("virial_velocity", "km/s", wrong**-0.5)
-    change("virial_temperature", "K", 1 / wrong)
-    change("potential_energy", "Msun*km**2/s**2", 1 / wrong)
+    change("virial_velocity", wrong**-0.5)
+    change("virial_temperature", 1 / wrong)
+    change("potential_energy", 1 / wrong)
     kinetic, energy = old["kinetic_energy"], old["total_energy"]
 
     def total():

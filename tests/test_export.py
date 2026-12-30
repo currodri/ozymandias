@@ -23,7 +23,7 @@ def cache(tmp_path_factory, monkeypatch):
 def make(factory, ndim=3, **kwargs):
     fields = ["density", *[f"velocity_{a}" for a in "xyz"[:ndim]], "pressure"]
     spec = Spec(
-        ndim=ndim, fields=fields, boxlen=0.7, levelmax=5, npart=2000, units=(1e-24, KPC, 3e13), **kwargs
+        ndim=ndim, fields=fields, boxlen=0.7, levelmax=5, npart=2000, units=(KPC, 1e-24, 3e13), **kwargs
     )
     return oz.load(write_ramses(factory.mktemp("sim"), spec)[0])
 

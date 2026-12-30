@@ -104,6 +104,7 @@ class Catalog:
     tables: dict
     info: dict = field(default_factory=dict)
     corrections: list = field(default_factory=list)  # changes made to what the file says
+    tree: object = None  # MergerTree, if the file links objects of different outputs
 
     def __repr__(self):
         return f"<{self.format} catalogue: {', '.join(f'{len(t)} {n}' for n, t in self.tables.items())}>"
