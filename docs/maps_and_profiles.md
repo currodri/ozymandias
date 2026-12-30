@@ -8,6 +8,8 @@ m = gas.project(["density", "speed"], weight="density", los=[1, 2, 3], resolutio
 plt.imshow(m["speed"].to("km/s"), origin="lower", extent=m.extent_in("kpc"))
 ```
 
+`examples/projection_modes.py` draws every kind of view of one output.
+
 ## Projections
 
 - Without `weight`: the integral along the line of sight for 3D cells, the pixel mean for 2D

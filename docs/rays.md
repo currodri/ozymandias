@@ -11,6 +11,8 @@ sky = gas.trace(oz.Healpix(256, position=sun), "density")          # column in e
 sky["density"].to("g/cm**2")                                       # ring order, as healpy expects
 ```
 
+`examples/projection_modes.py` draws every kind of view of one output, as a figure to compare and a script to copy.
+
 ## Cameras
 
 | Camera | Rays |
