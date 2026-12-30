@@ -110,3 +110,23 @@ def test_wrong_header_nvar_is_corrected():
     shape = ds.reader._cell_file("hydro", 0)
     assert (shape.declared, shape.nvar) == (14, 15)
     assert list(ds.reader.cell_fields)[-1] == "velocity_drift_1_x"
+
+
+@pytest.mark.parametrize("name", list(DATA))
+def test_maps_and_histograms_keep_the_total(name):
+    ds = oz.load(dataset(name))
+    cells = ds.cells()
+    field = next(iter(cells.fields))
+    mass = float((cells.raw(field).astype(float) * cells.raw("volume")).sum())
+    h = cells.histogram("level", bins=np.arange(ds.meta.levelmax + 2) - 0.5, weight=f"{field} * volume")
+    assert float(h.values.sum()) == pytest.approx(mass, rel=1e-12)
+    if ds.meta.ndim == 1:
+        return
+    size = ds.meta.width.max() * 1.8
+    views = [{}] if ds.meta.ndim == 2 else [dict(los="x"), dict(los=[1, 2, 3], width=size)]
+    for view in views:
+        for resolution in (100, 733):
+            one, many = (cells.project(field, resolution=resolution, threads=n, **view) for n in (1, None))
+            image = one.data[field]
+            assert image.sum() * one.pixel**2 == pytest.approx(mass, rel=1e-12)
+            np.testing.assert_array_equal(many.data[field], image)

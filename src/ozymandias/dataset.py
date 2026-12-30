@@ -270,6 +270,80 @@ class _Table:
             raise ValueError(f"{test!r} is not a condition")
         return Subset(self, np.flatnonzero(mask))
 
+    def column(self, name):
+        """(numbers, unit) of a field or expression that gives one number per row."""
+        if name in self:
+            values, unit = self.raw(name), self.unit(name)
+        else:
+            result = self.eval(name)
+            values = np.asarray(result)
+            unit = str(result.units) if hasattr(result, "units") else "dimensionless"
+        if values.ndim != 1:
+            raise ValueError(f"{name!r} is a vector; use norm() or pick a component")
+        return values, unit
+
+    # -- reductions ------------------------------------------------------------------
+
+    def project(self, fields, weight=None, los="z", up=None, width=None, resolution=512, depth=None,
+                smooth=None, exact=False, threads=None):  # fmt: skip
+        """Map of fields or expressions, centred on the frame.
+
+        Without ``weight``, cells give the integral along the line of sight and
+        particles the sum per area; with it, the weighted mean along the line.
+        ``los`` is a vector towards the observer, "x", "y", "z", "faceon" or
+        "edgeon". ``width`` is one length or two, ``resolution`` the number of
+        pixels on the longer side. ``smooth`` blurs each cell by that many cell sizes.
+
+        Every method conserves the total. Views along the grid are exact; in tilted
+        views cells wider than a pixel share precomputed footprints, which ``exact``
+        replaces by the exact, slower, volume behind each pixel.
+        """
+        from .reduce.maps import project
+
+        return project(self, fields, weight, los, up, width, resolution, depth, smooth, exact, threads)
+
+    def slice(self, fields, los="z", up=None, width=None, resolution=512):
+        """Values on the plane through the frame centre, facing ``los``."""
+        from .reduce.maps import slice_plane
+
+        return slice_plane(self, fields, los, up, width, resolution)
+
+    def histogram(self, names, bins=100, weight=None, limits=None, log=False, threads=None):
+        """Histogram in one or more fields: counts, or the sum of ``weight``."""
+        from .reduce.bins import histogram
+
+        return histogram(self, names, bins, weight, limits, log, threads)
+
+    def profile(self, name, fields, bins=50, weight=None, limits=None, log=False, quantiles=()):
+        """Weighted statistics of fields in bins of ``name``. The default weight is the
+        volume for cells and 1 for particles."""
+        from .reduce.bins import profile
+
+        return profile(self, name, fields, bins, weight, limits, log, quantiles)
+
+    def sum(self, name):
+        from .reduce.bins import total
+
+        return total(self, name)
+
+    def mean(self, name, weight=None):
+        """Weighted mean; the default weight is as in ``profile``."""
+        from .reduce.bins import average
+
+        return average(self, name, weight)
+
+    def flux(self, density, radius=None, height=None, thickness=None, velocity="velocity",
+             direction=None, samples=4):  # fmt: skip
+        """Flow of any density through a sphere or a plane across the frame axis.
+
+        Averages ``density * dot(velocity, normal)`` over a layer. ``direction``
+        "out" or "in" keeps only that sense of motion ("in" is negative).
+        The table must contain every cell that touches the layer.
+        """
+        from .reduce.bins import flux
+
+        return flux(self, density, radius, height, thickness, velocity, direction, samples)
+
     def _compile(self, expression, units=None):
         return self.ds.fields.expression(expression, self.fields, units)
 
@@ -323,6 +397,8 @@ class Subset(_Table):
         self.fields = parent.fields
         self._geometry = parent._geometry
         self._coordinate = lambda axis: parent._coordinate(axis)[rows]
+        if hasattr(parent, "is_mesh"):
+            self.is_mesh = True
 
     def __len__(self):
         return len(self.rows)
@@ -336,6 +412,7 @@ class Subset(_Table):
 
 
 class Cells(_Table):
+    is_mesh = True  # rows are mesh cells with a size, not points
     _geometry = ("level", "position", "x", "y", "z", "dx", "volume")
 
     def __init__(self, ds, region, lmax, overlap, frame, threads):

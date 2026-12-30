@@ -16,3 +16,27 @@ reopened each time. All codes returned the same cell count and density sum.
 
 One run each, default settings. yt was given the output without its RT files, because
 it fails on their `info_rt` text. Ozymandias gains little beyond 2-4 threads at this size.
+
+## Column density maps, 2026-12-30, megatron, 16 cores per code
+
+`compare_maps.py` on `gravity_3d` (0.83 M cells, levels 6-11, full box, 1024 pixels across), data
+already in memory, second of two maps in one process. yt, pynbody and osyris read a copy without RT, particle
+and sink files: yt and pynbody cannot parse this output's `info_rt` and sink files.
+
+| Code | Along z | Tilted [1,2,3] | Mass in map / mass in cells |
+|---|---|---|---|
+| ozymandias, 16 threads | 0.10 s | 0.10 s | 1 |
+| ozymandias, 1 thread | 0.07 s | 0.20 s | 1 |
+| ozymandias `exact=True`, 16 threads | 0.10 s | 0.51 s | 1 |
+| yt 4.4.4 | 0.18 s | 0.29 s | 1 |
+| pynbody 2.8.0 (SPH smoothing) | 0.43 s | see below | 1.11 |
+| osyris 3.2.1 | 2.85 s | see below | 0.95 |
+
+- Along z, ozymandias and yt agree to 6e-16 of the maximum in every pixel. Tilted, yt differs from the
+  exact map by 0.6% on average and 3% at most; the shared footprints by 0.003% on average.
+- `yt.off_axis_projection` uses one thread by default. Its values scaled with the requested width here,
+  and were right only for the box diagonal, which this comparison therefore uses.
+- Tilted pynbody and osyris maps gave a mass far from 1 (osyris: an empty map). That may be the way this script
+  calls them, so no times are quoted.
+- Along z, more threads do not help at this size. The exact tilted map took 3.6 s, 1.0 s, 0.31 s and
+  0.16 s with 1, 4, 16 and 64 threads.
