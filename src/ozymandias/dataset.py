@@ -355,6 +355,21 @@ class _Table:
 
         return slice_plane(self, fields, los, up, width, resolution)
 
+    def grid(self, fields, weight=None, center=None, width=None, resolution=None, level=None,
+             threads=None):  # fmt: skip
+        """Fields on cubic pixels, each cell shared exactly among the pixels it overlaps.
+
+        Cells give the mean over the pixel (by volume, or by volume times ``weight``), so the
+        mass of a density is kept: ``sum(density * filled) * pixel**ndim``. Particles, as
+        clouds one pixel wide, give the sum per volume, or the mean with ``weight``.
+        The grid covers the region of the table, or ``width`` around ``center``.
+        ``resolution`` is the number of pixels on the longest side (128) or on each;
+        ``level`` instead aligns the pixels with the cells of that level.
+        """
+        from .reduce.grid import grid
+
+        return grid(self, fields, weight, center, width, resolution, level, threads)
+
     # -- rays ------------------------------------------------------------------------
 
     @property

@@ -17,7 +17,7 @@ dependencies = ["numpy>=1.26", "numba>=0.60", "unyt>=3.0", "h5py>=3.10", "scipy>
 metal = ["mlx>=0.30; sys_platform == 'darwin'"]
 cuda = ["numba-cuda[cu12]>=0.30; sys_platform == 'linux'", "numpy<2.5; sys_platform == 'linux'"]
 gravity = ["pytreegrav>=1.5"]
-test = ["pytest>=8", "pytest-xdist", "pytreegrav>=1.5", "astropy-healpix"]
+test = ["pytest>=8", "pytest-xdist", "pytreegrav>=1.5", "astropy-healpix", "vtk>=9.3"]
 dev = ["ruff"]
 
 [project.scripts]

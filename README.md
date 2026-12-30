@@ -33,7 +33,7 @@ cells.trace(oz.Healpix(64), "density")        # all-sky column density
 Reads RAMSES and mini-ramses outputs in 1D, 2D and 3D. See [reading](docs/reading.md),
 [defining fields](docs/fields.md), [maps and profiles](docs/maps_and_profiles.md),
 [neighbours, gradients and gravity](docs/neighbours_and_gravity.md), [rays](docs/rays.md),
-[GPUs](docs/gpu.md) and [catalogues](docs/catalogues.md).
+[GPUs](docs/gpu.md), [catalogues](docs/catalogues.md) and [exports](docs/exports.md).
 
 ## Tests
 

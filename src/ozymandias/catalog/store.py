@@ -17,13 +17,26 @@ import unyt
 from ..rays import cameras
 from ..rays.trace import Crossings, RayImage
 from ..reduce.bins import Histogram, Profile
+from ..reduce.grid import Grid
 from ..reduce.maps import Map
 from .core import Column, Table
 
-METHODS = ("project", "slice", "trace", "radiate", "crossings", "histogram", "profile", "sum", "mean", "flux")
+METHODS = (
+    "project",
+    "grid",
+    "slice",
+    "trace",
+    "radiate",
+    "crossings",
+    "histogram",
+    "profile",
+    "sum",
+    "mean",
+    "flux",
+)
 CLASSES = {
     c.__name__: c
-    for c in (Map, Histogram, Profile, RayImage, Crossings, cameras.Parallel, cameras.Perspective,
+    for c in (Map, Grid, Histogram, Profile, RayImage, Crossings, cameras.Parallel, cameras.Perspective,
               cameras.Healpix, cameras.Lines)
 }  # fmt: skip
 IGNORED = ("threads",)  # cannot change a result

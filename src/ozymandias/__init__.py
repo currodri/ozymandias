@@ -1,5 +1,6 @@
 """Fast, modular analysis of RAMSES simulations."""
 
+from . import export
 from .catalog import Store, open_catalog
 from .dataset import Dataset, load
 from .rays.cameras import Healpix, Lines, Parallel, Perspective
@@ -12,6 +13,7 @@ __all__ = [
     "Parallel",
     "Perspective",
     "Store",
+    "export",
     "load",
     "open_catalog",
     "__version__",
