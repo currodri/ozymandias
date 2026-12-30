@@ -21,14 +21,27 @@ def number(text):
 
 
 def read_info(path):
-    """``key = value`` pairs. Repeated values become a list; other lines are ignored."""
+    """``key = value`` pairs; several values become a list, other lines are ignored.
+
+    Photon groups repeat the same keys, so each ``---Group N`` section goes to
+    ``out["groups"][N]``, where every key holds one row of values per line.
+    """
     out = {}
+    group = None
     with open(path, errors="replace") as f:
         for line in f:
+            start = re.match(r"\s*-+\s*Group\s+(\d+)", line)
+            if start:
+                group = out.setdefault("groups", {}).setdefault(int(start[1]), {})
+                continue
             if "=" not in line:
                 continue
             key, value = line.split("=", 1)
             key = key.strip()
+            if group is not None:
+                name = re.sub(r"\s*\[.*\]$", "", key)
+                group.setdefault(name, []).append([number(w) for w in value.split()])
+                continue
             if key == "ordering type":
                 out[key] = value.strip()
                 continue

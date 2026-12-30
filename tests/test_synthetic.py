@@ -6,6 +6,7 @@ import unyt
 from synthetic import Spec, value, write_mini, write_ramses
 
 import ozymandias as oz
+from ozymandias.io.ramses import text
 
 VARIANTS = {
     "1d": dict(ndim=1, levelmax=7),
@@ -236,3 +237,18 @@ def test_mini_ramses(tmp_path, ndim, bitmask):
 def test_unknown_folder(tmp_path):
     with pytest.raises(ValueError, match="not a snapshot"):
         oz.load(tmp_path)
+
+
+def test_photon_groups(tmp_path):
+    path = tmp_path / "info_rt.txt"
+    path.write_text(
+        "nGroups      =           2\nrt_c_frac    =   0.1D-01  0.2E-01\n\n"
+        " Photon group properties------- \n  groupL0  [eV]  =   5.6   13.6\n"
+        "  ---Group 1\n  egy      [eV]  =    7.0E+00\n  csn    [cm^2]  = HYDROGEN  0.0  0.0\n"
+        "  csn    [cm^2]  = HELIUM  1.0  0.0\n  ---Group 2\n  egy      [eV]  =    2.0E+01\n"
+    )
+    info = text.read_info(path)
+    assert info["rt_c_frac"] == [0.01, 0.02]
+    assert info["groupL0  [eV]"] == [5.6, 13.6]
+    assert [info["groups"][g]["egy"] for g in (1, 2)] == [[[7.0]], [[20.0]]]
+    assert info["groups"][1]["csn"] == [["HYDROGEN", 0.0, 0.0], ["HELIUM", 1.0, 0.0]]
