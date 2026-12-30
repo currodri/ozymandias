@@ -13,17 +13,16 @@ from .halomaker import MPC
 GROUPS = {"halo_data": "halos", "galaxy_data": "galaxies"}
 G = 4.30091e-9  # Mpc (km/s)**2 / Msun
 
-# Version 1 copied these numbers from HaloMaker and gave them code units.
+# Numbers that version 1 copied from HaloMaker with the wrong unit or none. HaloMaker had positions in units
+# of the box and took them for Mpc: what it derived from lengths is off by a power of the box size in Mpc.
 HALOMAKER = {
-    "radius.total": (MPC, "Mpc"),
-    "shape.total": (MPC, "Mpc"),
-    "virial_quantities.radius": (MPC, "Mpc"),
-    "virial_quantities.cvel": (1.0, "km/s"),
-    "virial_quantities.temperature": (1.0, "K"),
-    "energies.total_kinetic": (1e11, "Msun*km**2/s**2"),
-    "angular_mom.total": (1e11 * MPC, "Msun*Mpc*km/s"),
-    "NFW_r_c": (MPC, "Mpc"),
-    "NFW_rho0": (1e11 / MPC**3, "Msun/Mpc**3"),
+    "shape.total": (1.0, 0, "code_length"),
+    "virial_quantities.cvel": (1.0, -0.5, "km/s"),
+    "virial_quantities.temperature": (1.0, -1, "K"),
+    "energies.total_kinetic": (1e11, 0, "Msun*km**2/s**2"),
+    "angular_mom.total": (1e11, 0, "Msun*code_length*km/s"),
+    "NFW_r_c": (1.0, 0, "code_length"),
+    "NFW_rho0": (1e11, 0, "Msun/code_length**3"),
 }
 COPY = "energies.total_potential"  # holds the kinetic energy
 
@@ -46,9 +45,9 @@ def _unit(attrs):
 def read(path, correct=True):
     """Halos, galaxies and stored results of a version 1 catalogue.
 
-    Many files label HaloMaker's radii, virial velocity and temperature, energies and angular
-    momentum with code units, although they are in Mpc, km/s, K and 1e11 Msun. That is corrected
-    where the numbers show it, and listed in ``corrections``. ``correct=False`` keeps the file's labels.
+    Many files give code units to the virial velocity and temperature, energies and angular momentum of
+    HaloMaker, which come in other units and partly with the wrong value. That is corrected where the
+    numbers show it, and listed in ``corrections``. ``correct=False`` keeps what the file says.
     """
     with h5py.File(path) as f:
         registry = unyt.UnitRegistry.from_json(_text(f.attrs["unit_registry_json"]))
@@ -58,12 +57,12 @@ def read(path, correct=True):
             if group in f:
                 table = _table(path, f[group], name, registry)
                 if correct and _mislabelled(table):
-                    notes += _relabel(table)
+                    notes += _relabel(table, float(info["boxsize"].to_value("Mpc")) / MPC)
                 tables[name] = table
     if notes:
         warnings.warn(
-            f"{path.name}: version 1 gave wrong units to columns copied from HaloMaker; they are corrected "
-            "(see .corrections). Apertures that version 1 set in units of Rvir are not.",
+            f"{path.name}: version 1 gave wrong units to some columns copied from HaloMaker; "
+            "they are corrected, see .corrections",
             stacklevel=3,
         )
     return Catalog(path, "ozy_v1", tables, info, notes)
@@ -150,7 +149,7 @@ class _Results(dict):
 
 
 def _mislabelled(table):
-    """Whether the virial velocity contradicts the virial mass and radius unless it is in km/s."""
+    """Whether the virial velocity, as labelled, is far from what virial mass and radius give."""
     names = [f"virial_quantities.{k}" for k in ("mass", "radius", "cvel")]
     if any(n not in table for n in names) or table.unit(names[2]) != "code_velocity":
         return False
@@ -162,17 +161,21 @@ def _mislabelled(table):
     return np.median(speed[ok].to_value("km/s") ** 2 / virial) > 1e3
 
 
-def _relabel(table):
+def _relabel(table, size):
     notes, columns = [], table._columns
     kinetic = columns.get("energies.total_kinetic")
     if COPY in columns and kinetic and np.array_equal(columns[COPY].read(), kinetic.read()):
         del columns[COPY]
         notes.append(f"{table.name}: {COPY} was a copy of the kinetic energy and is removed")
-    for name, (factor, unit) in HALOMAKER.items():
+    for name, (factor, power, unit) in HALOMAKER.items():
         old = columns.get(name)
         if old is None or old.unit == unit:
             continue
-        columns[name] = Column(lambda read=old.read, factor=factor: read() * factor, unit)
+        factor *= size**power
+        columns[name] = Column(lambda read=old.read, factor=factor: read().astype(float) * factor, unit)
         table._cache.pop(name, None)
-        notes.append(f"{table.name}: {name} is in {unit}, not {old.unit or 'without units'}")
+        value = f", and its value is multiplied by {factor:.4g}" if power else ""
+        notes.append(f"{table.name}: {name} is in {unit}, not {old.unit or 'without units'}{value}")
+    if "spin" in columns:
+        notes.append(f"{table.name}: spin is wrong too, but this file lacks what is needed to correct it")
     return notes

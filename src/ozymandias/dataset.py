@@ -536,7 +536,7 @@ class Cells(_Table):
 
     def __init__(self, ds, region, lmax, overlap, frame, threads):
         self._start(ds, region, frame, threads)
-        self.levelmax = lmax
+        self.levelmax, self.overlap = lmax, overlap
         self.fields = ds.reader.cell_fields
         self.domains = ds.reader.domains(region or Everything(), lmax)
         pieces = thread_map(lambda d: ds.reader.read_mesh(d, region, lmax, overlap), self.domains, threads)

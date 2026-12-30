@@ -4,10 +4,12 @@ from pathlib import Path
 
 from . import halomaker, ozy_v1
 from .core import Catalog, Table
+from .match import assign, nearest
+from .store import Store
 
 READERS = {"ozy_v1": ozy_v1, "halomaker": halomaker}
 
-__all__ = ["Catalog", "Table", "READERS", "open_catalog"]
+__all__ = ["Catalog", "Table", "READERS", "Store", "assign", "nearest", "open_catalog"]
 
 
 def open_catalog(path, format=None, **options):

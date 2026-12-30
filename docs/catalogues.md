@@ -11,7 +11,7 @@ cat.info["redshift"], cat.halos.keys()
 | Format | Files | Tested on |
 |---|---|---|
 | `ozy_v1` | HDF5 catalogues of the Fortran version | three real catalogues |
-| `halomaker` | `tree_bricks*`, dark matter or stars, single or double precision | generated files only |
+| `halomaker` | `tree_bricks*`, dark matter or stars, with or without particle lists | six real files |
 
 The format is recognised from the content. Column names are those of the file, or of `halomaker.py` for bricks.
 
@@ -23,34 +23,74 @@ profile = stored["r_sphere|none|sphere"]
 profile.settings, profile["xdata"]
 ```
 
-## Version 1 has wrong units for HaloMaker quantities
+## HaloMaker's unit of length
 
-`ozy/read_HaloMaker.py` gave code units to numbers that HaloMaker writes in other units:
+HaloMaker takes positions to be in Mpc from the centre of the box. Some versions, among them the one used with version 1 of
+Ozymandias, were given fractions of the box instead. Say which when the positions do not tell:
+
+```python
+halos = oz.open_catalog("tree_bricks035", ds=ds, lengths="box").halos     # ds: the matching output
+halos = oz.open_catalog("tree_bricks035", lengths="Mpc").halos
+```
+
+With `"box"`, lengths become code lengths. The virial velocity and temperature, the potential and total energies
+and the spin, which HaloMaker derived from those lengths as if they were Mpc, are corrected by the power of the
+box size that this mistake introduced.
+
+This was checked against the particles of two cosmological outputs: the farthest member of a halo lies at the catalogue's
+radius to 5 digits, and for halos of dark matter alone the mass, kinetic energy and angular momentum of the members agree
+with the file up to one common factor of 1.009 in mass.
+
+## What version 1 got wrong
+
+Masses, positions, velocities, **radii** and thus apertures in units of Rvir are right. These columns are not, and
+`open_catalog` corrects them with a warning, listing each change in `cat.corrections`:
 
 | Column | Version 1 says | It is |
 |---|---|---|
-| `radius.total`, `virial_quantities.radius` | `code_length` | physical Mpc |
-| `virial_quantities.cvel` | `code_velocity` | km/s |
-| `virial_quantities.temperature` | `code_temperature` | K |
+| `virial_quantities.cvel` | `code_velocity` | km/s, too large by the square root of the box size in Mpc |
+| `virial_quantities.temperature` | `code_temperature` | K, too large by the box size in Mpc |
 | `energies.total_kinetic` | code energy | 1e11 Msun km²/s² |
-| `angular_mom.total` | code units | 1e11 Msun Mpc km/s |
-| `energies.total_potential` | potential energy | a copy of the kinetic energy |
+| `angular_mom.total` | code units | 1e11 Msun code_length km/s; its direction is right |
+| `energies.total_potential` | potential energy | a copy of the kinetic energy; removed |
+| `spin` | | derived from the wrong potential energy; left as it is |
 
-HaloMaker computes the virial velocity as sqrt(G M / R). For the galaxies in the test files this holds to 0.5% with R in
-Mpc, and fails by the size of the box in Mpc with R in code lengths. So **radii are too large by the physical box size in Mpc**, for
-example 2.4 times at z = 4.1 in a box of 2.43 Mpc.
+`correct=False` gives the file as it is.
 
-`open_catalog` corrects these columns when the numbers show the problem, warns, and lists each change in
-`cat.corrections`. `correct=False` gives the file as it is.
-
-**It cannot correct what version 1 computed with those radii**: apertures, profiles and flow surfaces set in units of Rvir
-were taken at the wrong radius. In `test_00035`, the flow surface "at 0.2 Rvir" lies at 0.49 Rvir. Compute them again.
-
-## HaloMaker positions
-
-HaloMaker counts from the centre of the box, in Mpc or in fractions of the box depending on the version. Pass the output to
-get code lengths from the corner, and the unit when it cannot be told from the numbers:
+## Matching objects
 
 ```python
-halos = oz.open_catalog("tree_bricks035", ds=ds, positions="box").halos
+from ozymandias.catalog import assign, nearest
+reach = 0.3 * halos["virial_quantities.radius"].v
+central = assign(galaxies["position"].v, halos["position"].v, reach, rank=stars, host_rank=mvir, width=1.0)
+host = nearest(galaxies["position"].v, halos["position"].v, halos["radius.total"].v, width=1.0)
 ```
+
+Both give the row of the host of each object, or -1. With `assign`, the largest hosts choose first and take the largest free
+object in reach; with `nearest`, each object goes to the closest host that reaches it. `width` makes the box periodic.
+
+# Keeping and sharing results
+
+A `Store` is one HDF5 file of results, each with a record of how it was made.
+
+```python
+store = oz.Store("results.h5")
+face = store.run("face-on", gas, "project", "density", los=L, width=(40, "kpc"))   # gas.project(...)
+store.about("face-on")                      # method, arguments, selection, field definitions, snapshot, version
+store.save("sample", cat.galaxies[big], note="more than 1000 particles")
+```
+
+`run` computes a result once. Later it is read from the file if everything that made it is the same: the snapshot, its
+configuration, the region or filter, the arguments, every field definition, table and gravity source involved, and the
+code. If anything changed it is computed again. A copy of the snapshot in another folder counts as the same.
+For fields defined by Python functions, the text of the function counts, but not values it takes from outside.
+
+To share the data behind a figure, without the simulation:
+
+```python
+store.export("figure2.h5", ["face-on"])
+oz.Store("figure2.h5")["face-on"]["density"].to("g/cm**2")       # on another computer
+```
+
+The record holds the name of the output folder but not its path. Expressions are kept as you wrote them, so a table given by
+its full path in `interp` shows that path.

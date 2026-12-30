@@ -1,8 +1,9 @@
 """HaloMaker ``tree_bricks`` files, for dark matter or stars.
 
 A Fortran file: 6 header records, then for each halo its particle count, the particle
-identifiers and 12 records of properties. Builds for stars add 4 records of particle
-properties, and builds for zoom simulations 1 flag of contamination.
+identifiers and 12 records of properties. Files cleaned for speed lack the identifiers.
+Builds for stars add 4 records of particle properties, and builds for zoom simulations 1
+flag of contamination.
 """
 
 import numpy as np
@@ -68,6 +69,20 @@ def _records(path):
     return None if size[count - 1] < 0 else (words, start[:count], size[:count])
 
 
+def _layout(start, size, n, path):
+    """(records per halo, records before its properties, for stars, with flag)."""
+    many = len(start) - HEADER
+    for skip in (2, 1, 2 + STARS):  # 1: files cleaned of their particle lists
+        for flag in (False, True):
+            each = skip + PROPERTIES + flag
+            if many != n * each:
+                continue
+            levels = HEADER + np.arange(n) * each + skip + 2
+            if np.all(size[levels] == 20) and np.all(size[levels + 2] == size[levels + 3]):
+                return each, skip, skip > 2, flag
+    raise ValueError(f"{path}: {len(start)} records do not fit {n} halos in a known layout")
+
+
 def recognise(path):
     with open(path, "rb") as f:
         head = np.frombuffer(f.read(12), np.int32)
@@ -81,12 +96,15 @@ def recognise(path):
         return f.read(4) == np.int32(8).tobytes()
 
 
-def read(path, ds=None, positions=None, name=None):
-    """Halos of a brick file, or galaxies if it was made for stars.
+def read(path, ds=None, lengths=None, name=None):
+    """Halos of a brick file, or galaxies if it was made for stars or its name says "star".
 
-    HaloMaker counts positions from the centre of the box. With ``ds``, the matching output, they become
-    code lengths from its corner. Versions differ in the unit: ``positions`` is "Mpc" or "box"
-    (fractions of the box), and needed when the numbers do not tell.
+    HaloMaker takes lengths to be in Mpc, but some versions were fed positions as fractions of the box.
+    ``lengths`` says which: "Mpc", or "box" together with ``ds``, the matching output. It is needed when the
+    positions do not tell. For "box", lengths become code lengths, and the energies, velocities,
+    temperatures and spins that HaloMaker derived from lengths in the wrong unit are corrected.
+
+    HaloMaker counts positions from the centre of the box; with ``ds`` they are counted from its corner.
     """
     found = _records(path)
     if found is None:
@@ -101,13 +119,8 @@ def read(path, ds=None, positions=None, name=None):
     mass, aexp, omega, age = (float(get(k)[0]) for k in range(1, 5))
     halos, subs = (int(v) for v in words[start[5] : start[5] + 2])
     n = halos + subs
-    each = (len(start) - HEADER) // n if n else 2 + PROPERTIES
-    extra = each - 2 - PROPERTIES
-    if HEADER + n * each != len(start) or extra not in (0, 1, STARS, STARS + 1):
-        raise ValueError(f"{path}: {len(start)} records do not fit {n} halos in a known layout")
-    stars, flag = extra >= STARS, extra % STARS == 1
+    each, skip, stars, flag = _layout(start, size, n, path)
     first = HEADER + np.arange(n) * each  # record of each particle count
-    skip = 2 + (STARS if stars else 0)
     columns = {"npart": Column(lambda: words[start[first]])}
 
     def block(record, numbers):
@@ -127,42 +140,75 @@ def read(path, ds=None, positions=None, name=None):
 
         def values(record=record, part=part, factor=factor, numbers=numbers):
             rows = block(record, numbers)[:, part]
-            return rows if factor == 1 else rows * factor
+            return rows if factor == 1 else rows.astype(float) * factor  # float32 may overflow
 
         columns[column] = Column(values, unit)
     if flag:
         columns["contaminated"] = Column(lambda: block(PROPERTIES, 1)[:, 0])
-    _place(columns, ds, positions, path)
+    _lengths(columns, ds, lengths, path)
 
-    kinds = {"particles": 1}
+    kinds = {"particles": 1} if skip > 1 else {}
     if stars:
         kinds |= {"mass": 2, "age": 3, "metallicity": 4, "identifiers": 5}
     members = {
         kind: lambda i, r=r, whole=kind in ("particles", "identifiers"): get(first[i] + r, whole)
         for kind, r in kinds.items()
     }
-    label = name or ("galaxies" if stars else "halos")
+    label = name or ("galaxies" if stars or "star" in path.name.lower() else "halos")
     registry = ds.units if ds is not None else unyt.UnitRegistry()
     info = dict(particles=nbodies, particle_mass=mass, scale_factor=aexp, omega_matter=omega, age=age,
                 halos=halos, subhalos=subs)  # fmt: skip
     return Catalog(path, "halomaker", {label: Table(label, n, columns, registry, members)}, info)
 
 
-def _place(columns, ds, positions, path):
-    """Positions as code lengths from the corner of the box of ``ds``."""
-    if positions not in (None, "Mpc", "box"):
-        raise ValueError("positions is 'Mpc' or 'box'")
-    given = columns["position"].read
-    if ds is None:
-        unit = "Mpc" if positions == "Mpc" else None
-        columns["position"] = Column((lambda: given() * MPC) if unit else given, unit)
-        return
-    if positions is None:
-        if np.abs(given()).max(initial=0.0) <= 0.5:
+LENGTHS = ("position", "radius", "axes", "virial_radius", "profile_radius")
+
+
+def _lengths(columns, ds, lengths, path):
+    """Settle the unit of length, and what HaloMaker derived with it."""
+    if lengths not in (None, "Mpc", "box"):
+        raise ValueError("lengths is 'Mpc' or 'box'")
+    x = columns["position"].read()
+    if lengths is None:
+        if len(x) and np.abs(x).max() <= 0.5:
             raise ValueError(
-                f"{path}: the positions may be fractions of the box or Mpc; pass positions='box' or 'Mpc'"
+                f"{path}: lengths may be in Mpc or fractions of the box; pass lengths='Mpc', "
+                "or lengths='box' and the output as ds"
             )
-        positions = "Mpc"
+        lengths = "Mpc"
+    if lengths == "Mpc":
+        columns["position"] = Column(lambda: x * MPC, "Mpc")
+        if ds is not None:
+            scale = ds.quantity(MPC, "Mpc").to_value("code_length")
+            columns["position"] = Column(lambda: 0.5 * ds.meta.width + x * scale, "code_length")
+        return
+    if ds is None:
+        raise ValueError("lengths='box' needs the matching output as ds")
     width = ds.meta.width
-    scale = width if positions == "box" else ds.quantity(MPC, "Mpc").to_value("code_length")
-    columns["position"] = Column(lambda: 0.5 * width + given() * scale, "code_length")
+    if np.any(width != width[0]):
+        raise ValueError("lengths='box' needs a cubic box")
+    size = float(ds.quantity(width[0], "code_length").to_value("Mpc"))
+    old = dict(columns)
+
+    def change(name, unit, factor):
+        columns[name] = Column(lambda read=old[name].read: read() * factor, unit)
+
+    for name in LENGTHS:
+        change(name, "code_length", width[0] / MPC)
+    columns["position"] = Column(lambda: (0.5 + x) * width, "code_length")
+    change("angular_momentum", "Msun*Mpc*km/s", size / MPC)
+    change("profile_density", "Msun/Mpc**3", (MPC / size) ** 3)
+    wrong = size / MPC  # HaloMaker's numbers are for a box of 1 of its Mpc
+    change("virial_velocity", "km/s", wrong**-0.5)
+    change("virial_temperature", "K", 1 / wrong)
+    change("potential_energy", "Msun*km**2/s**2", 1 / wrong)
+    kinetic, energy = old["kinetic_energy"], old["total_energy"]
+
+    def total():
+        return kinetic.read() + columns["potential_energy"].read()
+
+    def spin():  # proportional to length * |energy|**0.5
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return old["spin"].read() * wrong * np.sqrt(np.abs(total() / energy.read()))
+
+    columns["total_energy"], columns["spin"] = Column(total, energy.unit), Column(spin)
