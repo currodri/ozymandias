@@ -15,7 +15,7 @@ dependencies = ["numpy>=1.26", "numba>=0.60", "unyt>=3.0", "h5py>=3.10", "scipy>
 
 [project.optional-dependencies]
 gravity = ["pytreegrav>=1.5"]
-test = ["pytest>=8", "pytest-xdist", "pytreegrav>=1.5"]
+test = ["pytest>=8", "pytest-xdist", "pytreegrav>=1.5", "astropy-healpix"]
 dev = ["ruff"]
 
 [project.scripts]

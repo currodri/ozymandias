@@ -163,3 +163,29 @@ def test_tree_gravity_matches_ramses():
     error = np.linalg.norm(ours - theirs, axis=1) / np.linalg.norm(theirs, axis=1)
     distance, _ = clouds.nearest(cells.raw("position"))
     assert np.median(error[distance < 0.3]) < 0.015  # farther out, the open box edges matter
+
+
+@pytest.mark.parametrize("name", list(DATA))
+def test_rays_fill_the_box_and_recover_the_mass(name):
+    ds = oz.load(dataset(name))
+    cells = ds.cells()
+    n, width = ds.meta.ndim, ds.meta.width
+    rng = np.random.default_rng(4)
+    a, b = rng.random((2, 200, n)) * width
+    hits = cells.crossings(oz.Lines(a, b))
+    path = np.add.reduceat(hits.length.v, hits.start[:-1])
+    full = np.linalg.norm(b - a, axis=1)
+    np.testing.assert_allclose(path, full, rtol=1e-10)
+    ray = np.repeat(np.arange(200), np.diff(hits.start))
+    middle = a[ray] + (b - a)[ray] * ((hits.distance.v + hits.length.v / 2) / full[ray])[:, None]
+    solid = hits.length.v > 1e-9 * width.max()
+    np.testing.assert_array_equal(cells.at(middle)[solid], hits.rows[solid])
+    if n < 3:
+        return
+    field = next(iter(cells.fields))
+    view = oz.Parallel(los=[1, 2, 3], width=1.8 * width.max(), resolution=600)
+    image = cells.trace(view, "level / level").data["level / level"]
+    assert image.sum() * (1.8 * width.max() / 600) ** 2 == pytest.approx(np.prod(width), rel=1e-3)
+    sky = cells.trace(oz.Healpix(128), field, per_solid_angle=True).data[field]
+    mass = float((cells.raw(field).astype(float) * cells.raw("volume")).sum())
+    assert sky.sum() * 4 * np.pi / len(sky) == pytest.approx(mass, rel=0.02)

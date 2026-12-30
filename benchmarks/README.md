@@ -60,3 +60,19 @@ Not compared with other codes.
 Checks on the same output: `-grad(potential)` differs from the force RAMSES stored by 0.07% (median) away from
 level changes and 0.4% beside them. Tree gravity of gas and cloud particles differs from it by
 0.6-1% (median) within 1 code length of the particles, and by 8% farther out, near the open box edges.
+
+## Ray-tracing, 2026-12-30, megatron
+
+`rays.py` on `gravity_3d` (0.83 M cells, levels 6-11), density along every ray, compiled beforehand.
+
+| View | 1 core | 16 cores | 32 cores |
+|---|---|---|---|
+| Parallel, tilted, 1024 x 1024, whole box | 3.6 s | 0.24 s | 0.13 s |
+| Perspective, 1024 x 1024 | 7.0 s | 0.45 s | 0.24 s |
+| HEALPix, nside 256 (0.79 M rays) | 6.9 s | 0.67 s | - |
+| Emission and absorption, the parallel view | 3.7 s | 1.15 s | - |
+
+Preparing the cells takes 0.2 s once. The last two rows are single runs at 16 cores, made while tests ran on the
+other socket, and may be pessimistic. Three lines through the box (121, 172 and 156 cells) match `ds.ray` of yt: the
+same cells in the same order, equal densities, and lengths equal to 6e-16 of the line. Speed was not
+compared with yt.

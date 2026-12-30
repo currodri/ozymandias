@@ -218,6 +218,7 @@ class _Table:
         self._programs = {}
         self._version = ds.fields.version
         self._kdtree = None
+        self._raytree = None
 
     def __contains__(self, name):
         return name in self._geometry or name in self.fields or name in self.ds.fields.definitions
@@ -354,6 +355,51 @@ class _Table:
 
         return slice_plane(self, fields, los, up, width, resolution)
 
+    # -- rays ------------------------------------------------------------------------
+
+    @property
+    def raytree(self):
+        """These cells arranged for ray-tracing; space without cells is empty."""
+        if self._raytree is None:
+            from .rays.trace import RayTree
+
+            if not hasattr(self, "is_mesh"):
+                raise ValueError("rays need cells, not particles")
+            self._raytree = RayTree(self.ds.meta, *self._leaves())
+        return self._raytree
+
+    def trace(self, camera, fields, weight=None, operation="integral", per_solid_angle=False, threads=None):
+        """Integrals (or weighted means, or maxima) of fields along the rays of a camera.
+
+        With ``per_solid_angle`` the integrand is multiplied by the squared distance from
+        the camera, which turns a density into mass per steradian.
+        """
+        from .rays.trace import trace
+
+        return trace(self, camera, fields, weight, operation, per_solid_angle, threads)
+
+    def radiate(self, camera, emission, absorption, background=None, threads=None):
+        """Light that reaches a camera from cells that emit and absorb, without scattering.
+
+        ``emission`` is one field or a list of channels, in any unit per length;
+        ``absorption`` is an inverse length, for all channels or one for each.
+        """
+        from .rays.trace import radiate
+
+        return radiate(self, camera, emission, absorption, background, threads)
+
+    def crossings(self, camera, threads=None):
+        """The cells that each ray meets, in order, with distances and path lengths."""
+        from .rays.trace import crossings
+
+        return crossings(self, camera, threads)
+
+    def line(self, start, end):
+        """(rows, distance, length) of the cells between two points."""
+        from .rays.trace import line
+
+        return line(self, start, end)
+
     def histogram(self, names, bins=100, weight=None, limits=None, log=False, threads=None):
         """Histogram in one or more fields: counts, or the sum of ``weight``."""
         from .reduce.bins import histogram
@@ -464,6 +510,10 @@ class Subset(_Table):
     def __len__(self):
         return len(self.rows)
 
+    def _leaves(self):
+        level, ijk = self.parent._leaves()
+        return level[self.rows], ijk[self.rows]
+
     def _stencil(self, stencil):
         return np.asfortranarray(self.parent._stencil(stencil)[self.rows])
 
@@ -497,6 +547,9 @@ class Cells(_Table):
 
     def __len__(self):
         return len(self.level)
+
+    def _leaves(self):
+        return self.level, self.ijk
 
     @property
     def tree(self):
