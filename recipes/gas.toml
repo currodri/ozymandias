@@ -1,0 +1,30 @@
+# Basic gas quantities. Assumes ionised, metal-free gas for the mean molecular weight.
+[params]
+X_H = 0.76
+gamma = 1.6666666666666667
+
+[fields.mass]
+expr = "density * volume"          # 3D only: in 1D and 2D this is mass per area or length
+units = "Msun"
+[fields.mu]
+expr = "4 / (3 + 5 * X_H)"
+[fields.temperature]
+expr = "pressure / density * mu * m_p / k_B"
+units = "K"
+[fields.sound_speed]
+expr = "sqrt(gamma * pressure / density)"
+units = "km/s"
+[fields.speed]
+expr = "norm(velocity - bulk_velocity)"
+units = "km/s"
+[fields.mach_number]
+expr = "speed / sound_speed"
+[fields.radial_velocity]
+expr = "dot(velocity - bulk_velocity, rhat)"
+units = "km/s"
+[fields.kinetic_energy]
+expr = "0.5 * mass * speed**2"
+units = "erg"
+[fields.angular_momentum]
+expr = "cross(offset, velocity - bulk_velocity)"
+units = "kpc*km/s"

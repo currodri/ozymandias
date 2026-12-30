@@ -1,7 +1,8 @@
 # Ozymandias
 
 Fast, modular analysis of RAMSES simulations in Python. Version 2 is under
-development: **reading works; projections, gradients and the rest do not exist yet.**
+development: **reading and user-defined fields work; projections, gradients and the rest do
+not exist yet.**
 The Fortran version is on the `master` branch.
 
 ```bash
@@ -19,9 +20,13 @@ cells.load(["density", "velocity_x"])        # several fields in one pass
 cells["density"].to("g/cm**3")               # with units
 cells.raw("density")                         # plain array in code units
 stars = ds.particles(region=ball)
+
+ds.define("mass", "density * volume", "Msun") # nothing derived is built in
+cells["mass"].sum()
 ```
 
-Reads RAMSES and mini-ramses outputs in 1D, 2D and 3D. See [docs/reading.md](docs/reading.md).
+Reads RAMSES and mini-ramses outputs in 1D, 2D and 3D. See [reading](docs/reading.md) and
+[defining fields](docs/fields.md).
 
 ## Tests
 

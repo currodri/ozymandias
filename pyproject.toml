@@ -11,7 +11,7 @@ requires-python = ">=3.11"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
 authors = [{ name = "Curro Rodriguez" }]
-dependencies = ["numpy>=1.26", "numba>=0.60", "unyt>=3.0"]
+dependencies = ["numpy>=1.26", "numba>=0.60", "unyt>=3.0", "h5py>=3.10"]
 
 [project.optional-dependencies]
 test = ["pytest>=8", "pytest-xdist", "scipy"]

@@ -1,25 +1,34 @@
 """User-facing access to one snapshot."""
 
 import warnings
+from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import unyt
 
 from . import io  # noqa: F401  (registers formats)
 from .config import load_config
+from .fields.compiler import evaluate
+from .fields.registry import FieldSet, condition
 from .io.base import find_reader
 from .parallel import thread_map
 from .select.regions import Box, Cylinder, Everything, Sphere
 
 
-def load(path, config=None, threads=None):
-    """Open a snapshot. Only small header files are read until data is requested."""
-    from pathlib import Path
+def load(path, config=None, fields=None, threads=None):
+    """Open a snapshot. Only small header files are read until data is requested.
 
+    ``config`` completes the description of the output; ``fields`` is a file, or
+    list of files, with your own field definitions.
+    """
     path = Path(path).expanduser()
     if not path.is_dir():
         raise FileNotFoundError(f"no output directory at {path}")
-    return Dataset(find_reader(path)(path, load_config(config)), threads)
+    ds = Dataset(find_reader(path)(path, load_config(config)), threads)
+    for file in [fields] if isinstance(fields, str | Path) else fields or []:
+        ds.fields.load(file)
+    return ds
 
 
 def _registry(meta):
@@ -47,12 +56,23 @@ def _registry(meta):
     return reg
 
 
+@dataclass(frozen=True)
+class Frame:
+    """Origin, direction and bulk motion used by ``offset``, ``radius``, ``rhat``,
+    ``axis`` and ``bulk_velocity`` in expressions. Values are in code units."""
+
+    center: tuple
+    axis: tuple = (0.0, 0.0, 1.0)
+    bulk_velocity: tuple = (0.0, 0.0, 0.0)
+
+
 class Dataset:
     def __init__(self, reader, threads=None):
         self.reader = reader
         self.meta = reader.meta
         self.threads = threads
         self.units = _registry(self.meta)
+        self.fields = FieldSet(self)
 
     def __repr__(self):
         m = self.meta
@@ -82,6 +102,32 @@ class Dataset:
     def center(self):
         return 0.5 * self.meta.width
 
+    # -- user-defined fields -----------------------------------------------------------
+
+    def define(self, name, expr, units=None, params=None, replace=False):
+        """Define a field from an expression; units are checked immediately."""
+        self.fields.define(name, expr, units, params, replace)
+
+    def field(self, name, units=None, replace=False):
+        """Decorator: define a field with a Python function of the data table."""
+        return self.fields.function(name, units, replace)
+
+    def frame(self, center=None, axis=(0, 0, 1), bulk_velocity=(0, 0, 0)):
+        center = self.center if center is None else self._center(center)
+        axis = np.asarray(axis, float)
+        if axis.shape != (3,) or not np.linalg.norm(axis) > 0:
+            raise ValueError("the axis needs 3 components and a non-zero length")
+        axis = axis / np.linalg.norm(axis)
+        v = bulk_velocity
+        if isinstance(v, tuple) and len(v) == 2 and isinstance(v[1], str):
+            v = self.quantity(np.asarray(v[0], float), v[1])
+        if isinstance(v, unyt.unyt_array):
+            v = self.quantity(v.to_value("cm/s"), "cm/s").to_value("code_velocity")
+        v = np.asarray(v, float)
+        if v.shape != (3,):
+            raise ValueError("the bulk velocity needs 3 components")
+        return Frame(tuple(center), tuple(axis), tuple(v))
+
     # -- regions ---------------------------------------------------------------------
 
     def _bind(self, region):
@@ -107,7 +153,7 @@ class Dataset:
 
     # -- data ------------------------------------------------------------------------
 
-    def cells(self, region=None, levelmax=None, overlap=False, threads=None):
+    def cells(self, region=None, levelmax=None, overlap=False, frame=None, threads=None):
         """Leaf cells, optionally inside ``region``.
 
         Cells are chosen by their centre, or with ``overlap=True`` if any part
@@ -118,13 +164,13 @@ class Dataset:
         if not 1 <= lmax:
             raise ValueError("levelmax must be at least 1")
         lmax = min(lmax, self.meta.levelmax)
-        return Cells(self, region, lmax, overlap, threads or self.threads)
+        return Cells(self, region, lmax, overlap, frame, threads or self.threads)
 
     @property
     def particle_types(self):
         return list(self.reader.particle_fields)
 
-    def particles(self, kind=None, region=None, threads=None):
+    def particles(self, kind=None, region=None, frame=None, threads=None):
         kinds = self.particle_types
         if kind is None:
             if not kinds:
@@ -132,7 +178,7 @@ class Dataset:
             kind = kinds[0]
         if kind not in kinds:
             raise ValueError(f"no particle type {kind!r}; this output has {kinds}")
-        return Particles(self, kind, region, threads or self.threads)
+        return Particles(self, kind, region, frame, threads or self.threads)
 
     def sinks(self):
         """Sink table as plain columns, with the unit expressions the file gives."""
@@ -140,16 +186,28 @@ class Dataset:
 
 
 class _Table:
-    """Lazy columns stored per domain and joined on request."""
+    """Columns read or computed when first used, then kept."""
 
     _geometry = ()
 
+    def _start(self, ds, region, frame, threads):
+        self.ds = ds
+        self.region = region
+        self.threads = threads
+        self.frame = frame or ds.frame(getattr(region, "center", None))
+        self._cache = {}  # raw columns and geometry
+        self._computed = {}  # user-defined fields
+        self._programs = {}
+        self._version = ds.fields.version
+
     def __contains__(self, name):
-        return name in self._geometry or name in self.fields
+        return name in self._geometry or name in self.fields or name in self.ds.fields.definitions
 
     def __getitem__(self, name):
-        """Column as a unyt array in code units."""
+        """Column with units: code units for raw data, declared units for defined fields."""
         values = self.raw(name)
+        if values.dtype == bool:
+            return values
         if name in self.fields and self.fields[name].unit is None:
             warnings.warn(
                 f"the unit of {name!r} is unknown and taken as dimensionless; set it in the config file",
@@ -158,25 +216,131 @@ class _Table:
         return unyt.unyt_array(values, self.unit(name), registry=self.ds.units)
 
     def raw(self, name):
-        """Column as a plain array in code units, in the precision of the file."""
-        if name not in self._cache:
-            self.load([name])
-        return self._cache[name]
+        """The same numbers as ``self[name]`` as a plain array.
+
+        Raw fields keep the precision of the file; defined fields are float64.
+        """
+        if name in self._geometry or name in self.fields:
+            if name not in self._cache:
+                self.load([name])
+            return self._cache[name]
+        if name not in self.ds.fields.definitions:
+            return self._run(self._compile(name))  # a vector of raw components, or an error
+        item = self.ds.fields.definitions[name]
+        self._refresh()
+        if name not in self._computed:
+            values = self._run(self._program(item)) if item.function is None else self._call(item)
+            self._computed[name] = values
+        return self._computed[name]
+
+    def _refresh(self):
+        """Forget computed fields if any definition changed since."""
+        if self._version != self.ds.fields.version:
+            self._computed.clear()
+            self._programs.clear()
+            self._version = self.ds.fields.version
+
+    def unit(self, name):
+        if name in self._geometry:
+            power = self.ds.meta.ndim if name == "volume" else 1
+            return "dimensionless" if name == "level" else f"code_length**{power}"
+        if name in self.fields:
+            return self.fields[name].unit or "dimensionless"
+        fields = self.ds.fields
+        item = fields.definitions.get(name)
+        if item is None:
+            return fields.system.name(self._compile(name).result.dim)
+        if item.units is not None or item.function is not None:
+            return item.units or "dimensionless"
+        return fields.system.name(self._program(item).result.dim)
+
+    def eval(self, expression, units=None):
+        """Evaluate an expression without defining a field."""
+        program = self._compile(expression, units)
+        values = self._run(program)
+        if values.dtype == bool:
+            return values
+        unit = units or self.ds.fields.system.name(program.result.dim)
+        return unyt.unyt_array(values, unit, registry=self.ds.units)
+
+    def where(self, test):
+        """The rows that satisfy a condition, e.g. ``"density > 1e-24 * unit('g/cm**3')"``."""
+        mask = self._run(self._compile(condition(test)))
+        if mask.dtype != bool:
+            raise ValueError(f"{test!r} is not a condition")
+        return Subset(self, np.flatnonzero(mask))
+
+    def _compile(self, expression, units=None):
+        return self.ds.fields.expression(expression, self.fields, units)
+
+    def _program(self, item):
+        self._refresh()
+        if item.name not in self._programs:
+            self._programs[item.name] = self.ds.fields.program(item.name, self.fields)
+        return self._programs[item.name]
+
+    def _call(self, item):
+        values = item.function(self)
+        if not hasattr(values, "units"):
+            values = unyt.unyt_array(np.asarray(values), "dimensionless")
+        out = np.asarray(values.to_value(unyt.Unit(item.units or "", registry=self.ds.units)), float)
+        if out.shape != (len(self),):
+            raise ValueError(f"field {item.name!r} returned shape {out.shape}, expected ({len(self)},)")
+        return out
+
+    def _run(self, program):
+        self.load([n for kind, n in program.arrays if kind == "raw"])
+        arrays = [self._array(kind, name) for kind, name in program.arrays]
+        params = [float(self._setting(*v)) for v in program.params.values()]
+        return evaluate(program, arrays, params, len(self), self.threads)
+
+    def _array(self, kind, name):
+        if kind == "position":
+            return self._coordinate(name)
+        return np.ascontiguousarray(self.raw(name))
+
+    def _coordinate(self, axis):
+        return self.raw(axis)
+
+    def _setting(self, name, axis):
+        if name == "wrap":
+            return self.ds.meta.width[axis] if self.ds.meta.periodic[axis] else 0.0
+        return getattr(self.frame, name)[axis]
 
     def _check(self, names):
         for name in names:
-            if name not in self:
-                raise KeyError(f"no field {name!r}; available: {sorted(self.fields)}")
+            if name not in self._geometry and name not in self.fields:
+                raise KeyError(f"no raw field {name!r}; available: {sorted(self.fields)}")
+
+
+class Subset(_Table):
+    """Selected rows of another table."""
+
+    def __init__(self, parent, rows):
+        self._start(parent.ds, parent.region, parent.frame, parent.threads)
+        self.parent = parent
+        self.rows = rows
+        self.fields = parent.fields
+        self._geometry = parent._geometry
+        self._coordinate = lambda axis: parent._coordinate(axis)[rows]
+
+    def __len__(self):
+        return len(self.rows)
+
+    def load(self, names):
+        self.parent.load(names)
+        for name in names:
+            if name not in self._cache:
+                self._cache[name] = self.parent.raw(name)[self.rows]
+        return self
 
 
 class Cells(_Table):
     _geometry = ("level", "position", "x", "y", "z", "dx", "volume")
 
-    def __init__(self, ds, region, lmax, overlap, threads):
-        self.ds = ds
-        self.region = region
+    def __init__(self, ds, region, lmax, overlap, frame, threads):
+        self._start(ds, region, frame, threads)
         self.levelmax = lmax
-        self.threads = threads
         self.fields = ds.reader.cell_fields
         self.domains = ds.reader.domains(region or Everything(), lmax)
         pieces = thread_map(lambda d: ds.reader.read_mesh(d, region, lmax, overlap), self.domains, threads)
@@ -187,16 +351,9 @@ class Cells(_Table):
         self.ijk = np.concatenate([np.empty((0, ndim), np.int64)] + [p.ijk for _, p in self._pieces])
         for _, piece in self._pieces:  # now held in the joined arrays
             piece.level = piece.ijk = None
-        self._cache = {}
 
     def __len__(self):
         return len(self.level)
-
-    def unit(self, name):
-        if name in self._geometry:
-            power = self.ds.meta.ndim if name == "volume" else 1
-            return "dimensionless" if name == "level" else f"code_length**{power}"
-        return self.fields[name].unit or "dimensionless"
 
     def _geometric(self, name):
         if name == "level":
@@ -241,13 +398,10 @@ class Cells(_Table):
 
 
 class Particles(_Table):
-    def __init__(self, ds, kind, region, threads):
-        self.ds = ds
+    def __init__(self, ds, kind, region, frame, threads):
+        self._start(ds, region, frame, threads)
         self.kind = kind
-        self.region = region
-        self.threads = threads
         self.fields = ds.reader.particle_fields[kind]
-        self._cache = {}
         meta = ds.meta
         self._keep = None
         self.domains = list(range(meta.ndomain))
@@ -265,8 +419,8 @@ class Particles(_Table):
         name = next(iter(self.fields))
         return len(self.raw(name))
 
-    def unit(self, name):
-        return self.fields[name].unit or "dimensionless"
+    def _coordinate(self, axis):
+        return self.raw(f"position_{axis}")
 
     def _read(self, names):
         reader = self.ds.reader

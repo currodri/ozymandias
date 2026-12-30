@@ -1,0 +1,19 @@
+# Gaussian magnetic field at the cell centre, from the values on the cell faces.
+include = ["gas.toml"]
+[params]
+gamma_cr = 1.3333333333333333
+
+[fields.magnetic_field]
+expr = "0.5 * (B_left + B_right)"
+units = "uG"
+[fields.magnetic_pressure]
+expr = "dot(magnetic_field, magnetic_field) / (8 * pi)"
+units = "erg/cm**3"
+[fields.alfven_speed]
+expr = "norm(magnetic_field) / sqrt(4 * pi * density)"
+units = "km/s"
+[fields.plasma_beta]
+expr = "pressure / magnetic_pressure"
+[fields.cosmic_ray_energy_density]
+expr = "non_thermal_pressure_01 / (gamma_cr - 1)"
+units = "erg/cm**3"
