@@ -97,5 +97,18 @@ transfer included. 14 CPU threads in float64 against the GPU in float32, best of
 included, and with Quadrants 1.6 on Metal 14-15 ms, both equally accurate. Kernel time alone favoured native by
 1.4-2.2 times. The limit set beforehand was 1.5, so the backends are native. Quadrants was not tried on NVIDIA.
 
-`glamdring_gpu.sh` tests and times the NVIDIA backend, which has only been compiled so far. numba-cuda 0.30 needs
+**NVIDIA.** `glamdring_gpu.sh` on one RTX 2080 Ti and 2 cores of a Xeon Platinum 8352Y, on a generated mesh of 1.24 M cells
+(levels 5-9). All 24 comparisons with the CPU pass. The CPU column is 2 cores only, so do not compare the ratio with
+the table above.
+
+| View | 2 CPU cores | GPU |
+|---|---|---|
+| Parallel, 400 x 400 | 309 ms | 63 ms |
+| Parallel, 1024 x 1024 | 1966 ms | 132 ms |
+| Parallel, 2048 x 2048 | 7870 ms | 396 ms |
+| Perspective, 1024 x 1024 | 3950 ms | 140 ms |
+| HEALPix, nside 256 | 5621 ms | 132 ms |
+| Emission and absorption, 1024 x 1024 | 2498 ms | 100 ms |
+
+numba-cuda 0.30 needs
 NumPy below 2.5 and is in maintenance mode; its developers point to Numba-CUDA-MLIR for new work.

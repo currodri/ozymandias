@@ -1,10 +1,10 @@
 #!/bin/bash
 # Test and time the NVIDIA backend. From the top folder of the repository:
 #   benchmarks/glamdring_gpu.sh setup     on a login node (needs internet)
-#   benchmarks/glamdring_gpu.sh           inside a GPU job
+#   addqueue -s -q gpulong -n 1x2 -m 4 -t 00:20:00 --gpus 1 benchmarks/glamdring_gpu.sh
 # PYTHON chooses the interpreter (3.11 or newer), VENV the environment's folder.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+[ -f pyproject.toml ] || cd "$(dirname "$0")/.."
 VENV=${VENV:-$PWD/.venv-cuda}
 
 if [ "${1:-}" = setup ]; then
@@ -17,8 +17,9 @@ if [ "${1:-}" = setup ]; then
     exit
 fi
 
+[ -w "${TMPDIR:-}" ] || export TMPDIR=/tmp
 nvidia-smi
-export OZY_CACHE_DIR=${TMPDIR:-/tmp}/ozymandias-$$
+export OZY_CACHE_DIR=$TMPDIR/ozymandias-$$
 data=$(mktemp -d)
 trap 'rm -rf "$data" "$OZY_CACHE_DIR"' EXIT
 "$VENV/bin/python" -c 'from ozymandias import gpu; m, why = gpu._load("cuda"); print("cuda:", why or "works")'
