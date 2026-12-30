@@ -30,5 +30,6 @@ markers = ["data: needs real simulation outputs (set OZY_TEST_DATA)"]
 
 [tool.ruff]
 line-length = 110
+extend-exclude = ["legacy"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "NPY"]
