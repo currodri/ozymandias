@@ -29,3 +29,5 @@ large = true
 path = "scaling_3d/output_00003"
 covers = "128 CPUs, 5 GB (megatron only)"
 large = true
+# Also movie_3d/ (megatron only), used by test_movies.py: movie1/ and movie2/ with the frame that RAMSES
+# wrote at the time of gravity_3d, and the namelist in output_00017/.

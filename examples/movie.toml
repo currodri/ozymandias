@@ -1,0 +1,45 @@
+# ozy movie examples/movie.toml
+# Four panels from the maps of one RAMSES run. Paths are relative to this file.
+
+[movie]
+run = "../run"             # holds movie1/ and output_*/
+camera = 1
+out = "cloud.mp4"
+title = "Cloud"
+columns = 4
+fps = 15
+sinks = true
+# To compare runs, one row each, matched in time:
+# runs = { "with feedback" = "../run_fb", "without" = "../run_no" }
+
+[params]                   # your choices, used by the fields below
+X_H = 0.7383
+
+[fields]                   # built from the maps of the run
+n_H = { expr = "dens * X_H / m_p", units = "cm**-3" }
+f_H2 = "var81 / X_H"       # which varNN is what depends on your version of RAMSES
+x_CO = "var20 / 28.01 * 1.008 / X_H"
+
+[[panel]]
+field = "n_H"
+label = '$n_{\rm H}$ [cm$^{-3}$]'
+limits = [30, 3e4]
+
+[[panel]]
+field = "TK"
+label = '$T$ [K]'
+colormap = "inferno"
+limits = [3, 100]
+
+[[panel]]
+field = "f_H2"
+label = '$f_{\rm H_2}$'
+colormap = "viridis"
+scale = "linear"
+limits = [0, 1]
+
+[[panel]]
+field = "x_CO"
+label = '$x_{\rm CO}$'
+colormap = "plasma"
+limits = "follow"          # drift smoothly with the movie; leave out to fix them for all frames

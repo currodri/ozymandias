@@ -17,7 +17,8 @@ dependencies = ["numpy>=1.26", "numba>=0.60", "unyt>=3.0", "h5py>=3.10", "scipy>
 metal = ["mlx>=0.30; sys_platform == 'darwin'"]
 cuda = ["numba-cuda[cu12]>=0.30; sys_platform == 'linux'", "numpy<2.5; sys_platform == 'linux'"]
 gravity = ["pytreegrav>=1.5"]
-test = ["pytest>=8", "pytest-xdist", "pytreegrav>=1.5", "astropy-healpix", "vtk>=9.3"]
+movies = ["matplotlib>=3.8", "imageio-ffmpeg>=0.5"]
+test = ["pytest>=8", "pytest-xdist", "pytreegrav>=1.5", "astropy-healpix", "vtk>=9.3", "matplotlib>=3.8", "imageio-ffmpeg>=0.5"]
 dev = ["ruff"]
 
 [project.scripts]
@@ -33,6 +34,5 @@ markers = ["data: needs real simulation outputs (set OZY_TEST_DATA)"]
 
 [tool.ruff]
 line-length = 110
-extend-exclude = ["legacy"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "NPY"]

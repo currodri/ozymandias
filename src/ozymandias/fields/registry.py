@@ -92,6 +92,26 @@ class FieldSet:
             self.definitions = before
             raise
 
+    def define_all(self, table):
+        """Several definitions in any order, ``{name: expression or {"expr": ..., "units": ...}}``.
+
+        As in a field file, those that lack an ingredient are only reported when used.
+        """
+        before = dict(self.definitions)
+        try:
+            for name, item in table.items():
+                item = {"expr": item} if isinstance(item, str) else item
+                params = dict(item.get("params", {}))
+                self._add(Definition(name, item["expr"], item.get("units"), params=params), False)
+            for name in table:
+                try:
+                    self.check(name)
+                except MissingField:
+                    pass
+        except Exception:
+            self.definitions = before
+            raise
+
     def function(self, name, units=None, replace=False):
         def decorate(f):
             self._add(Definition(name, None, units, function=f, origin="@ds.field"), replace)

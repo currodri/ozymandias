@@ -3,13 +3,14 @@
 Fast, modular analysis of RAMSES simulations in Python. Version 2 is under
 development: **reading, user-defined fields, maps, profiles, fluxes, gradients, gravity and
 ray-tracing work, the last also on Apple and NVIDIA GPUs; so do reading
-catalogues and merger trees, storing results and exporting to other programs; halo finders, movies
-and the 3D viewer do not exist yet.**
+catalogues, storing results, exporting to other programs, finding halos, merger trees and movies;
+the 3D viewer does not exist yet.**
 The Fortran version is on the `master` branch.
 
 ```bash
 pip install -e ".[test]"
 ozy info output_00017          # what does this output contain?
+ozy movie run --panel dens     # movie from the maps RAMSES wrote
 ```
 
 ```python
@@ -34,7 +35,7 @@ cells.trace(oz.Healpix(64), "density")        # all-sky column density
 Reads RAMSES and mini-ramses outputs in 1D, 2D and 3D. See [reading](docs/reading.md),
 [defining fields](docs/fields.md), [maps and profiles](docs/maps_and_profiles.md),
 [neighbours, gradients and gravity](docs/neighbours_and_gravity.md), [rays](docs/rays.md),
-[GPUs](docs/gpu.md), [catalogues](docs/catalogues.md), [halo finders and merger trees](docs/halos.md) and [exports](docs/exports.md).
+[GPUs](docs/gpu.md), [catalogues](docs/catalogues.md), [halo finders and merger trees](docs/halos.md), [movies](docs/movies.md) and [exports](docs/exports.md).
 
 ## Tests
 
