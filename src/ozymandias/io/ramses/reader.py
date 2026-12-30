@@ -145,6 +145,11 @@ class RamsesReader(Reader):
             for name, item in make_fields(names, group, self.config.get(group, {})).items():
                 if name in out:  # same name in two files, e.g. RT data stored as hydro
                     item = Field(f"{group}_{name}", group, item.column, item.unit)
+                if group == "gravity" and item.unit == raw_unit("potential") and self.meta.coarse_size != 1:
+                    # RAMSES solves for the potential with lengths in level-0 cells.
+                    item = Field(
+                        item.name, group, item.column, f"{float(self.meta.coarse_size)!r}*{item.unit}"
+                    )
                 out[item.name] = item
         return out
 

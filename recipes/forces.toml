@@ -1,0 +1,21 @@
+# Forces and small-scale motions from neighbouring cells. Needs a run with gravity.
+[fields.pressure_acceleration]
+expr = "-grad(pressure) / density"
+units = "cm/s**2"
+# Outward pressure force over inward pull; 1 means hydrostatic balance.
+# "gravity" is the total from the output. Use accel("gas"), after ds.source("gas", ...), for one component.
+[fields.pressure_support]
+expr = "-dot(pressure_acceleration, rhat) / dot(gravity, rhat)"
+# Spread of the velocity among the 5**3 cells around each cell. The size of that block
+# grows with the cell, and bulk shear or rotation counts as dispersion.
+[fields.local_dispersion]
+expr = """(sqrt(neighbours(velocity[0], reach=2, stat="std")**2
+           + neighbours(velocity[1], reach=2, stat="std")**2
+           + neighbours(velocity[2], reach=2, stat="std")**2))"""
+units = "km/s"
+[fields.vorticity]
+expr = "norm(curl(velocity))"
+units = "1/Myr"
+[fields.compression]
+expr = "-div(velocity)"
+units = "1/Myr"

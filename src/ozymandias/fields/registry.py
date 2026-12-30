@@ -205,6 +205,7 @@ class Scope:
         self.item = item
         self.stack = stack
         self.ndim = fields.ds.meta.ndim
+        self.mesh = "dx" not in raw and not any(k.startswith("position_") for k in raw)
 
     def path(self, name):
         return Path(name).expanduser() if Path(name).is_absolute() else self.item.folder / name
@@ -262,9 +263,8 @@ class Scope:
 
     def _geometry(self, name, program):
         length, p = self._length(), program
-        mesh = "dx" not in self.raw and not any(k.startswith("position_") for k in self.raw)
         if name in ("level", "dx", "volume"):
-            if not mesh:
+            if not self.mesh:
                 raise MissingField(f"{name!r} exists for cells, not particles")
             if name == "level":
                 return Value((p.array("mesh", "level"),))

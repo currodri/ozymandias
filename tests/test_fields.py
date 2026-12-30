@@ -111,7 +111,8 @@ def test_wrong_units_are_rejected_before_reading(ds, monkeypatch):
     "expr",
     ["density.real", "__import__('os')", "(lambda: 1)()", "[density]", "density if 1 else 2", "'text'",
      "velocity * velocity", "velocity > 1", "velocity[3]", "velocity[-1]", "density[0]", "sqrt(1, 2)",
-     "density +", "f(1)", "where(1, 2, 3)", "1 / 0", "(level > 1) + 1", "not level", "True", "grad(density)"],
+     "density +", "f(1)", "where(1, 2, 3)", "1 / 0", "(level > 1) + 1", "not level", "True",
+     "grad(velocity)"],
 )  # fmt: skip
 def test_invalid_expressions(ds, expr):
     with pytest.raises(ExpressionError):
@@ -354,3 +355,46 @@ def test_v1_variables_can_be_rebuilt_on_real_data(tmp_path):
     np.testing.assert_allclose(c["dust"], (rho * c.raw(dust)).to_value("g/cm**3"), rtol=1e-12)
     want = c.raw("photon_flux_01") * ds.meta.params["rt"]["unit_pf"] / 2.99792458e7
     np.testing.assert_allclose(c["photon_density"], want, rtol=1e-9)
+
+
+def test_cooling_recipe(tmp_path):
+    """A table in the RAMSES layout, converted and used through interp()."""
+    import shutil
+    import subprocess
+    import sys
+
+    def record(a):
+        a = np.asarray(a)
+        size = np.int32(a.nbytes).tobytes()
+        return size + a.tobytes(order="F") + size
+
+    n, t = np.linspace(-10, 6, 9), np.linspace(-2, 9, 12)
+    tables = [np.asfortranarray(-25 + k + 0.1 * n[:, None] + 0.2 * t) for k in range(11)]
+    body = record(np.array([9, 12], np.int32)) + record(n) + record(t) + b"".join(map(record, tables))
+    (tmp_path / "cooling_00001.out").write_bytes(body)
+    script = str(RECIPES / "convert_cooling.py")
+    subprocess.run(
+        [sys.executable, script, tmp_path / "cooling_00001.out", tmp_path / "cooling_tables"], check=True
+    )
+    shutil.copy(RECIPES / "cooling.toml", tmp_path)
+    names = ["density", "pressure", "metallicity"]
+    path = write_ramses(tmp_path, Spec(fields=names, units=(3e21, 1e-27, 3e14)))[0]
+    cells = oz.load(path, fields=tmp_path / "cooling.toml").cells()
+    n_h = 0.76 * cells["density"].to_value("g/cm**3") / unyt.mp.to_value("g")
+    t = (cells["pressure"] / cells["density"] * unyt.mp / unyt.kb).to_value("K")
+    slope = 0.1 * np.log10(n_h) + 0.2 * np.log10(t)
+    want = n_h**2 * 10**slope * (1e-25 + cells.raw("metallicity") / 0.02 * 1e-21 - 1e-24)
+    np.testing.assert_allclose(cells["net_cooling_rate"].v, want, rtol=1e-9)
+
+
+def test_force_recipe(tmp_path):
+    names = ["density", "velocity_x", "velocity_y", "velocity_z", "pressure"]
+    ds = oz.load(write_ramses(tmp_path, Spec(fields=names))[0], fields=RECIPES / "forces.toml")
+    cells = ds.cells()
+    for name in ("pressure_acceleration", "local_dispersion", "vorticity", "compression"):
+        assert np.all(np.isfinite(cells[name])), name
+    # Written out by hand: outward pressure force over inward gravity, along the radius.
+    rhat, slope = cells.eval("rhat").v, cells.eval("grad(pressure)").v
+    pull = np.sum(cells.eval("gravity").v * rhat, axis=1)
+    want = np.sum(slope * rhat, axis=1) / cells.raw("density") / pull
+    np.testing.assert_allclose(cells["pressure_support"].v, want, rtol=1e-9)

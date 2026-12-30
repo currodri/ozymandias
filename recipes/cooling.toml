@@ -1,0 +1,22 @@
+# Net cooling from a RAMSES equilibrium table. First convert the table of your output:
+#     python recipes/convert_cooling.py output_00017/cooling_00017.out cooling_tables
+# and keep that folder next to this file. Left out: Compton terms and the self-shielding
+# of the UV background, which RAMSES applies on top. Metallicity must be a mass fraction.
+[params]
+X_H = 0.76
+Z_sun = 0.02
+[fields.n_H]
+expr = "X_H * density / m_p"
+units = "1/cm**3"
+[fields.log_n]
+expr = "log10(n_H / unit('1/cm**3'))"
+[fields.log_T]
+expr = "log10(pressure / density * m_p / k_B / unit('K'))"      # T / mu, as in the table
+[fields.net_cooling_rate]
+expr = """n_H**2 * unit("erg*cm**3/s") * (10**interp("cooling_tables/cool.npz", log_n, log_T)
+          + metallicity / Z_sun * 10**interp("cooling_tables/metal.npz", log_n, log_T)
+          - 10**interp("cooling_tables/heat.npz", log_n, log_T))"""
+units = "erg/cm**3/s"
+[fields.cooling_time]
+expr = "1.5 * pressure / net_cooling_rate"
+units = "Myr"

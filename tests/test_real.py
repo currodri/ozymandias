@@ -130,3 +130,36 @@ def test_maps_and_histograms_keep_the_total(name):
             image = one.data[field]
             assert image.sum() * one.pixel**2 == pytest.approx(mass, rel=1e-12)
             np.testing.assert_array_equal(many.data[field], image)
+
+
+@pytest.mark.parametrize("name", list(DATA))
+def test_force_is_the_slope_of_the_potential(name):
+    """RAMSES derives its force from the potential, so ours must agree away from level changes."""
+    ds = oz.load(dataset(name))
+    if "potential" not in ds.reader.cell_fields:
+        pytest.skip("no gravity")
+    cells = ds.cells()
+    if not np.any(cells.raw("potential")):
+        pytest.skip("gravity is imposed, without a potential")
+    if ds.meta.ndim == 1:
+        assert np.isfinite(cells.eval("norm(grad(potential))").v).all()
+        return
+    # Compare where a smooth curve fits: the two codes use different numbers of points.
+    smooth = cells.where("neighbours(level, reach=3, stat='std') == 0")
+    ours, theirs = smooth.eval("-grad(potential)", "code_length/code_time**2").v, smooth.eval("gravity").v
+    error = np.linalg.norm(ours - theirs, axis=1)
+    size = np.linalg.norm(theirs, axis=1)
+    assert np.median(error) < 0.02 * np.median(size)
+
+
+def test_tree_gravity_matches_ramses():
+    """Gas plus cloud particles, which carry the sinks' mass in this run."""
+    pytest.importorskip("pytreegrav")
+    ds = oz.load(dataset("gravity_3d"))
+    cells, clouds = ds.cells(), ds.particles()
+    ds.source("gas", cells, "density * volume")
+    ds.source("clouds", clouds, "mass", softening=0.01)
+    ours, theirs = cells.eval("accel('gas', 'clouds')").v, cells.eval("gravity").v
+    error = np.linalg.norm(ours - theirs, axis=1) / np.linalg.norm(theirs, axis=1)
+    distance, _ = clouds.nearest(cells.raw("position"))
+    assert np.median(error[distance < 0.3]) < 0.015  # farther out, the open box edges matter

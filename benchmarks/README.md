@@ -40,3 +40,23 @@ and sink files: yt and pynbody cannot parse this output's `info_rt` and sink fil
   calls them, so no times are quoted.
 - Along z, more threads do not help at this size. The exact tilted map took 3.6 s, 1.0 s, 0.31 s and
   0.16 s with 1, 4, 16 and 64 threads.
+
+## Neighbours and gravity, 2026-12-30, megatron, 16 cores
+
+`gravity_3d` (0.83 M cells, levels 6-11), whole box, kernels already compiled, one run each.
+
+| Operation | Time |
+|---|---|
+| `grad(potential)`, `div(gravity)` | 0.05 s |
+| `neighbours(density, stat="std")`, 27 cells | 0.15 s |
+| `neighbours(density, reach=2)`, 125 cells | 0.63 s |
+| Neighbour index | 0.03 s |
+| `accel("gas")`, 0.83 M sources and targets, theta 0.5, building its tree included | 0.71 s |
+
+The first use on a machine adds a few seconds of compilation. pytreegrav compiles again in every
+Python session, which adds about 15 s to its first call.
+Not compared with other codes.
+
+Checks on the same output: `-grad(potential)` differs from the force RAMSES stored by 0.07% (median) away from
+level changes and 0.4% beside them. Tree gravity of gas and cloud particles differs from it by
+0.6-1% (median) within 1 code length of the particles, and by 8% farther out, near the open box edges.

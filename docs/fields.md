@@ -43,6 +43,7 @@ Without `units`, a field has the code units its expression implies.
 | Arithmetic | `+ - * / % **`, comparisons, `and or not`, `where(test, a, b)` |
 | Functions | `sqrt abs sign exp log log10 log2 sin cos tan arcsin arccos arctan arctan2 sinh cosh tanh min max clip isfinite` |
 | Vectors | `vec dot cross norm`, components `v[0]` |
+| Neighbours, gravity | `grad div curl neighbours accel potential`: see [neighbours and gravity](neighbours_and_gravity.md) |
 | Tables | `interp("table.h5", x, y, units="erg/s")` |
 
 `volume` is a length in 1D and an area in 2D, so `density * volume` is a mass only in 3D.
@@ -72,5 +73,4 @@ can use the result.
 
 Expressions are translated, never executed as Python, and compiled with Numba.
 Compiled kernels are kept in `~/.cache/ozymandias` (or `$OZY_CACHE_DIR`), so each
-expression compiles once. `grad`, `div`, `curl` and gravity will use the same
-language once neighbour search exists.
+expression compiles once.

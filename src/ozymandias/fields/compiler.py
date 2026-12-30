@@ -81,7 +81,7 @@ class Program:
 _BINARY = {ast.Add: "+", ast.Sub: "-", ast.Mult: "*", ast.Div: "/", ast.Mod: "%"}
 _COMPARE = {ast.Lt: "<", ast.LtE: "<=", ast.Gt: ">", ast.GtE: ">=", ast.Eq: "==", ast.NotEq: "!="}
 _PURE = {n: n for n in "exp log log10 log2 sin cos tan arcsin arccos arctan sinh cosh tanh".split()}
-_LATER = {"grad", "div", "curl", "neighbours", "accel", "potential_of"}
+_STENCILS = ("grad", "div", "curl", "neighbours")
 
 
 class Translator(ast.NodeVisitor):
@@ -231,8 +231,10 @@ class Translator(ast.NodeVisitor):
         name = node.func.id
         if name in ("unit", "interp"):
             return getattr(self, f"_{name}")(node)
-        if name in _LATER:
-            self.fail(f"{name}() needs neighbour search, which is not implemented yet")
+        if name in _STENCILS:
+            return self._stencil(node, name)
+        if name in ("accel", "potential"):
+            return self._gravity(node, name)
         method = getattr(self, f"_call_{name}", None)
         if node.keywords or (method is None and name not in _PURE):
             self.fail(f"unknown function {name}()" if not node.keywords else f"{name}() has no keywords")
@@ -266,6 +268,69 @@ class Translator(ast.NodeVisitor):
             self.fail('unit() takes one argument, such as unit("km/s")')
         factor, dim = self.system.factor(self._text(node, "unit"))
         return Value((repr(factor),), dim, number=factor)
+
+    def _keywords(self, node, name, **defaults):
+        """Constant keyword arguments of a call."""
+        for k in node.keywords:
+            if k.arg not in defaults or not isinstance(k.value, ast.Constant):
+                self.fail(f"{name}() accepts only these keywords, as constants: {', '.join(defaults)}")
+            defaults[k.arg] = k.value.value
+        return defaults
+
+    def _stencil(self, node, name):
+        """Operators on neighbours: the argument becomes a program of its own."""
+        from ..mesh.tree import Stencil
+
+        if not self.scope.mesh:
+            self.fail(f"{name}() needs cells, not particles")
+        if len(node.args) != 1:
+            self.fail(f"{name}() takes one expression")
+        extra = {"stat": "mean"} if name == "neighbours" else {}
+        options = self._keywords(node, name, reach=1, **extra)
+        reach, kind = options["reach"], options.get("stat", name)
+        if type(reach) is not int or reach < 1:
+            self.fail("reach is a whole number of cells, at least 1")
+        if name == "neighbours" and kind not in ("mean", "std", "min", "max"):
+            self.fail('stat is "mean", "std", "min" or "max"')
+        inner = Program()
+        value = Translator(inner, self.scope, self.system, self.source).visit(node.args[0])
+        self._numeric(value)
+        inner.result = value
+        if name in ("div", "curl"):
+            self._vectors(value)
+            if name == "div" and len(value.parts) < self.scope.ndim:
+                self.fail(f"div() needs {self.scope.ndim} components")
+        else:
+            self._scalar(value)
+        key = (
+            source(inner),
+            tuple(inner.arrays),
+            tuple(inner.params.values()),
+            tuple(id(t) for t in inner.tables.values()),
+        )
+        stencil = Stencil(kind, reach, inner, key)
+        size = {"grad": self.scope.ndim, "curl": 3}.get(name, 1)
+        parts = tuple(self.p.array("stencil", (stencil, c)) for c in range(size))
+        dim = value.dim
+        if name != "neighbours":
+            dim = multiply(dim, self.system.factor("code_length")[1], -1)
+        return Value(parts, dim, name in ("grad", "curl"))
+
+    def _gravity(self, node, name):
+        known = self.scope.fields.ds.sources
+        names = [a.value if isinstance(a, ast.Constant) else None for a in node.args]
+        if not names or node.keywords or not all(isinstance(n, str) for n in names):
+            self.fail(f'{name}() takes names of gravity sources in quotes, such as {name}("gas")')
+        for n in names:
+            if n not in known:
+                have = ", ".join(known) or "none"
+                self.fail(f"no gravity source {n!r}; create it with ds.source() (defined: {have})")
+        names = tuple(sorted(set(names)))
+        square = multiply(*[self.system.factor("code_velocity")[1]] * 2)
+        if name == "potential":
+            return Value((self.p.array("gravity", (name, names, 0)),), square)
+        parts = tuple(self.p.array("gravity", (name, names, c)) for c in range(3))
+        return Value(parts, multiply(square, self.system.factor("code_length")[1], -1), True)
 
     def _interp(self, node):
         from .tables import read_table

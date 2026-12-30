@@ -12,7 +12,8 @@ from .config import load_config
 from .fields.compiler import evaluate
 from .fields.registry import FieldSet, condition
 from .io.base import find_reader
-from .parallel import thread_map
+from .mesh.tree import Tree
+from .parallel import num_threads, thread_map
 from .select.regions import Box, Cylinder, Everything, Sphere
 
 
@@ -73,6 +74,7 @@ class Dataset:
         self.threads = threads
         self.units = _registry(self.meta)
         self.fields = FieldSet(self)
+        self.sources = {}  # masses for accel() and potential()
 
     def __repr__(self):
         m = self.meta
@@ -111,6 +113,22 @@ class Dataset:
     def field(self, name, units=None, replace=False):
         """Decorator: define a field with a Python function of the data table."""
         return self.fields.function(name, units, replace)
+
+    def source(self, name, table, mass, softening=None, theta=0.5, method="tree", replace=False):
+        """Name a set of masses, so that expressions can use ``accel(name)`` and ``potential(name)``.
+
+        ``mass`` is a field or expression on ``table`` (cells or particles). For other bodies,
+        such as sinks, ``table`` is an array of positions and ``mass`` one of masses. ``softening``
+        is a length or an expression: the radius beyond which an element acts as a point.
+        Cells default to a value that suits a uniform cube. A smaller ``theta`` is more
+        accurate and slower; ``method="direct"`` sums every pair.
+        """
+        from .gravity.sources import Source
+
+        if name in self.sources and not replace:
+            raise ValueError(f"the source {name!r} exists; pass replace=True to change it")
+        self.sources[name] = Source(self, table, mass, softening, theta, method)
+        self.fields.version += 1
 
     def frame(self, center=None, axis=(0, 0, 1), bulk_velocity=(0, 0, 0)):
         center = self.center if center is None else self._center(center)
@@ -199,6 +217,7 @@ class _Table:
         self._computed = {}  # user-defined fields
         self._programs = {}
         self._version = ds.fields.version
+        self._kdtree = None
 
     def __contains__(self, name):
         return name in self._geometry or name in self.fields or name in self.ds.fields.definitions
@@ -281,6 +300,33 @@ class _Table:
         if values.ndim != 1:
             raise ValueError(f"{name!r} is a vector; use norm() or pick a component")
         return values, unit
+
+    # -- neighbours ------------------------------------------------------------------
+
+    @property
+    def kdtree(self):
+        """SciPy KD-tree of the positions, periodic where the box is."""
+        if self._kdtree is None:
+            from scipy.spatial import cKDTree
+
+            meta = self.ds.meta
+            box = np.where(meta.periodic, meta.width, 0.0)
+            x = np.stack([self._coordinate(a) for a in "xyz"[: meta.ndim]], axis=1)
+            self._kdtree = cKDTree(self._inside(x), boxsize=box)
+        return self._kdtree
+
+    def _inside(self, x):
+        meta = self.ds.meta
+        x = np.array(x, float)
+        for a in np.flatnonzero(meta.periodic):
+            x[:, a] %= meta.width[a]
+            x[x[:, a] >= meta.width[a], a] = 0.0  # a tiny negative number rounds up to the width
+        return x
+
+    def nearest(self, points, k=1):
+        """(distances, rows) of the ``k`` nearest cells or particles to each point."""
+        points = self._inside(np.atleast_2d(self.ds.length(points)))
+        return self.kdtree.query(points, k, workers=num_threads(self.threads))
 
     # -- reductions ------------------------------------------------------------------
 
@@ -369,9 +415,24 @@ class _Table:
         return evaluate(program, arrays, params, len(self), self.threads)
 
     def _array(self, kind, name):
+        if kind == "stencil":
+            return self._stencil(name[0])[:, name[1]]
+        if kind == "gravity":
+            return self._gravity(*name)
         if kind == "position":
             return self._coordinate(name)
         return np.ascontiguousarray(self.raw(name))
+
+    def _gravity(self, kind, names, component):
+        self._refresh()
+        total = 0.0
+        for name in names:
+            if (kind, name) not in self._computed:
+                x = np.stack([self._coordinate(a) for a in "xyz"], axis=1)
+                values = self.ds.sources[name].pull(kind, x, self.threads)
+                self._computed[kind, name] = values.reshape(len(x), 3 if kind == "accel" else 1)
+            total = total + self._computed[kind, name][:, component]
+        return np.ascontiguousarray(total)
 
     def _coordinate(self, axis):
         return self.raw(axis)
@@ -403,6 +464,9 @@ class Subset(_Table):
     def __len__(self):
         return len(self.rows)
 
+    def _stencil(self, stencil):
+        return np.asfortranarray(self.parent._stencil(stencil)[self.rows])
+
     def load(self, names):
         self.parent.load(names)
         for name in names:
@@ -428,9 +492,50 @@ class Cells(_Table):
         self.ijk = np.concatenate([np.empty((0, ndim), np.int64)] + [p.ijk for _, p in self._pieces])
         for _, piece in self._pieces:  # now held in the joined arrays
             piece.level = piece.ijk = None
+        self._tree = None
+        self._halos = {}
 
     def __len__(self):
         return len(self.level)
+
+    @property
+    def tree(self):
+        """Neighbour index of these cells."""
+        if self._tree is None:
+            self._tree = Tree(self.ds.meta, self.level, self.ijk, self.threads)
+        return self._tree
+
+    def at(self, points):
+        """Row of the cell containing each point; -1 where this table has none."""
+        points = np.atleast_2d(self.ds.length(points))
+        if points.shape[1] != self.ds.meta.ndim:
+            raise ValueError(f"points need {self.ds.meta.ndim} coordinates")
+        return self.tree.at(points)
+
+    def _halo(self, reach):
+        """A table that also holds the neighbours of these cells, and their rows in it."""
+        if self.region is None or isinstance(self.region, Everything) or len(self) == 0:
+            return self, np.arange(len(self))
+        if reach not in self._halos:
+            meta = self.ds.meta
+            coarsest = meta.coarse_size / 2.0 ** int(self.level.min())
+            region = self.region.expanded((reach + 1) * coarsest * np.sqrt(meta.ndim))
+            wide = region.half_extent(meta.ndim) > 0.5 * meta.width
+            region = None if np.any(wide & np.asarray(meta.periodic)) else self.ds._bind(region)
+            halo = Cells(self.ds, region, self.levelmax, True, self.frame, self.threads)
+            self._halos[reach] = halo, halo.tree.rows(self.level, self.ijk)
+        return self._halos[reach]
+
+    def _stencil(self, stencil):
+        """Columns of an operator's result. Its argument is computed on the halo, which
+        extends itself again if the argument uses neighbours too."""
+        self._refresh()
+        if stencil not in self._computed:
+            halo, rows = self._halo(stencil.reach)
+            values = halo._run(stencil.program)
+            result = halo.tree.apply(stencil.kind, stencil.reach, values, rows)
+            self._computed[stencil] = np.asfortranarray(result)
+        return self._computed[stencil]
 
     def _geometric(self, name):
         if name == "level":
