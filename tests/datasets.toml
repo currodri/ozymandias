@@ -1,0 +1,31 @@
+# Real outputs used by tests/test_real.py. Paths are relative to $OZY_TEST_DATA.
+# The data itself is private and is never committed.
+[dustylev_1d]
+path = "dustylev_1d/output_00011"
+covers = "1D, gravity, RT, dust, boundaries"
+[ism_mhd_1d]
+path = "ism_mhd_1d/output_00001"
+covers = "1D MHD, legacy descriptor, wrong nvar in header"
+[levgas_2d]
+path = "levgas_2d/output_00008"
+covers = "2D, 16 CPUs, gravity, RT, boundaries on one axis"
+[strom_2d]
+path = "strom_2d/output_00005"
+covers = "2D, RT, dust, four boundaries"
+[cloud_3d]
+path = "cloud_3d/output_00002"
+covers = "3D MHD, RT, dust, sink and cloud particles, boundaries"
+[sink_3d]
+path = "sink_3d/output_00013"
+covers = "3D AMR, one CPU without particles"
+[sn_mini]
+path = "sn_mini/output_00001"
+covers = "mini-ramses, bitmask layout"
+[gravity_3d]
+path = "gravity_3d/output_00017"
+covers = "3D gravity, 32 CPUs, 2 GB (megatron only)"
+large = true
+[scaling_3d]
+path = "scaling_3d/output_00003"
+covers = "128 CPUs, 5 GB (megatron only)"
+large = true

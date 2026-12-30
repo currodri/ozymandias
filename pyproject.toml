@@ -1,0 +1,34 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ozymandias"
+version = "2.0.0.dev0"
+description = "Fast, modular analysis of RAMSES simulations"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+authors = [{ name = "Curro Rodriguez" }]
+dependencies = ["numpy>=1.26", "numba>=0.60", "unyt>=3.0"]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "pytest-xdist", "scipy"]
+dev = ["ruff"]
+
+[project.scripts]
+ozy = "ozymandias.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ozymandias"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = ["data: needs real simulation outputs (set OZY_TEST_DATA)"]
+
+[tool.ruff]
+line-length = 110
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "NPY"]
