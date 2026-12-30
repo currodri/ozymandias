@@ -50,6 +50,37 @@ def movie(args):
     print("wrote", make_movie(maps, [Panel.parse(p) for p in args.panel], progress=_progress, **changes))
 
 
+def view(args):
+    from . import load
+    from .viewer import Scene
+
+    ds = load(args.output, config=args.config, fields=args.fields)
+    region = None
+    if args.width:
+        number, _, unit = args.width.partition(" ")
+        width = (float(number), unit) if unit else float(number)
+        center = [float(x) for x in args.center.split(",")] if args.center else ds.center
+        region = ds.box(center, width if isinstance(width, float) else (width[0], unit))
+    elif args.center:
+        raise ValueError("--center needs --width")
+    scene = Scene(ds, region=region, levelmax=args.levelmax)
+    changes = {"field": args.field, "weight": args.weight, "mode": args.mode, "colormap": args.colormap}
+    if args.open:
+        scene.open(args.open)
+    scene.look = scene.look.change(**{k: v for k, v in changes.items() if v})
+    if args.sinks:
+        scene.add_sinks()
+    for kind in args.particles or []:
+        scene.add_particles(kind)
+    size = tuple(int(n) for n in args.size.split("x"))
+    if args.picture:
+        print("wrote", scene.save(args.picture, size=size))
+    if args.movie:
+        print("wrote", scene.movie(out=args.movie, size=size, progress=_progress))
+    if not args.picture and not args.movie:
+        scene.show()
+
+
 def _option(text):
     """NAME=VALUE for the options of make_movie, with the value read as in a TOML file."""
     name, eq, value = text.partition("=")
@@ -69,6 +100,24 @@ def main(argv=None):
     p.add_argument("output")
     p.add_argument("--config", help="TOML file with field overrides")
     p.set_defaults(run_command=info)
+    p = commands.add_parser("view", help="look at a 3D output in a window, or draw it without one")
+    p.add_argument("output")
+    p.add_argument("--field", help="field or expression that gives the colour (default density)")
+    p.add_argument("--weight", help="field that gives the opacity (default the same)")
+    p.add_argument("--mode", choices=("light", "max", "column", "mean"))
+    p.add_argument("--colormap")
+    p.add_argument("--center", help="x,y,z in code units (default the middle)")
+    p.add_argument("--width", help="read only a cube this wide, such as '20 kpc'")
+    p.add_argument("--levelmax", type=int, help="finest level to read")
+    p.add_argument("--particles", action="append", help="show particles of this type; repeatable")
+    p.add_argument("--sinks", action="store_true")
+    p.add_argument("--fields", action="append", help="TOML file with field definitions")
+    p.add_argument("--config", help="TOML file with field overrides")
+    p.add_argument("--open", help="settings saved by the viewer (.json)")
+    p.add_argument("--picture", help="write this .png instead of opening a window")
+    p.add_argument("--movie", help="write the saved path as this .mp4 instead of opening a window")
+    p.add_argument("--size", default="1920x1080", help="pixels of the picture or movie (default 1920x1080)")
+    p.set_defaults(run_command=view)
     p = commands.add_parser("movie", help="make a movie from the maps RAMSES writes while running")
     p.add_argument("run", help="run or movie folder, or a .toml file that describes the movie")
     p.add_argument("--camera", type=int, help="number of the camera (default 1)")

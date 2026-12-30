@@ -25,6 +25,10 @@ covers = "mini-ramses, bitmask layout"
 path = "gravity_3d/output_00017"
 covers = "3D gravity, 32 CPUs, 2 GB (megatron only)"
 large = true
+[amr_3d]
+path = "amr_3d/output_00017"
+covers = "3D AMR over 6 levels: gravity_3d with 6 hydro variables only, 0.2 GB"
+large = true
 [scaling_3d]
 path = "scaling_3d/output_00003"
 covers = "128 CPUs, 5 GB (megatron only)"
