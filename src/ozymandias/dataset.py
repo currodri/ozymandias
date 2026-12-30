@@ -368,25 +368,30 @@ class _Table:
             self._raytree = RayTree(self.ds.meta, *self._leaves())
         return self._raytree
 
-    def trace(self, camera, fields, weight=None, operation="integral", per_solid_angle=False, threads=None):
+    def trace(self, camera, fields, weight=None, operation="integral", per_solid_angle=False, backend=None,
+              threads=None):  # fmt: skip
         """Integrals (or weighted means, or maxima) of fields along the rays of a camera.
 
         With ``per_solid_angle`` the integrand is multiplied by the squared distance from
         the camera, which turns a density into mass per steradian.
+
+        ``backend`` is "cpu" (float64, the default), "gpu" (float32) or "auto", which uses a
+        GPU if there is one and enough rays. $OZY_BACKEND changes the default.
         """
         from .rays.trace import trace
 
-        return trace(self, camera, fields, weight, operation, per_solid_angle, threads)
+        return trace(self, camera, fields, weight, operation, per_solid_angle, backend, threads)
 
-    def radiate(self, camera, emission, absorption, background=None, threads=None):
+    def radiate(self, camera, emission, absorption, background=None, backend=None, threads=None):
         """Light that reaches a camera from cells that emit and absorb, without scattering.
 
         ``emission`` is one field or a list of channels, in any unit per length;
         ``absorption`` is an inverse length, for all channels or one for each.
+        ``backend`` is as in ``trace``.
         """
         from .rays.trace import radiate
 
-        return radiate(self, camera, emission, absorption, background, threads)
+        return radiate(self, camera, emission, absorption, background, backend, threads)
 
     def crossings(self, camera, threads=None):
         """The cells that each ray meets, in order, with distances and path lengths."""

@@ -189,3 +189,23 @@ def test_rays_fill_the_box_and_recover_the_mass(name):
     sky = cells.trace(oz.Healpix(128), field, per_solid_angle=True).data[field]
     mass = float((cells.raw(field).astype(float) * cells.raw("volume")).sum())
     assert sky.sum() * 4 * np.pi / len(sky) == pytest.approx(mass, rel=0.02)
+
+
+@pytest.mark.parametrize("name", ["cloud_3d", "sink_3d", "gravity_3d"])
+def test_gpu_rays_match_cpu(name):
+    from ozymandias import gpu
+
+    if not (gpu._load("metal")[0] or gpu._load("cuda")[0]):
+        pytest.skip("no GPU")
+    ds = oz.load(dataset(name))
+    cells = ds.cells()
+    width = ds.meta.width
+    for view in (
+        oz.Parallel(los=[1, 2, 3], width=1.7 * width[0], resolution=400),
+        oz.Perspective(width * [0.5, 0.5, 2.2], [0, 0, -1], fov=35, resolution=400),
+        oz.Healpix(64),
+    ):
+        want = cells.trace(view, "density").data["density"]
+        off = np.abs(cells.trace(view, "density", backend="gpu").data["density"] - want)
+        assert np.median(off) < 1e-6 * want.max()
+        assert np.mean(off > 1e-4 * want.max()) < 0.01  # rays along faces may pick either side

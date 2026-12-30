@@ -5,6 +5,8 @@ from dataclasses import dataclass, field
 import numpy as np
 import unyt
 
+from .. import gpu
+from ..gpu.march import CHANNELS, LIGHT
 from ..parallel import num_threads, thread_map
 from . import kernels
 from .cameras import Lines
@@ -23,6 +25,20 @@ class RayTree:
         self.wrap[: meta.ndim] = meta.periodic
         ijk = np.asarray(ijk, np.int64)
         self.roots, self.child = kernels.build(level, ijk, size, self.finest, meta.ndim)
+        self.uploaded = {}  # GPU copies
+
+    @property
+    def fits_gpu(self):
+        """GPUs count finest cells in 32 bits."""
+        many = self.child.shape[1]
+        return many == 8 and self.finest < 31 and int(self.size.max()) << self.finest < 2**31
+
+    def on(self, backend):
+        if backend not in self.uploaded:
+            info = np.array([self.finest, *self.size, *self.wrap], np.int32)
+            arrays = info, self.roots.astype(np.int32), self.child.astype(np.int32)
+            self.uploaded[backend] = backend.upload(*arrays)
+        return self.uploaded[backend]
 
     def window(self, center):
         """The part of space that rays see: the box, moved along periodic axes to be
@@ -80,20 +96,54 @@ class Crossings:
         return self.rows[part], self.distance[part], self.length[part]
 
 
-def _run(table, aim, work, threads):
+def _run(table, aim, work, threads, begin=0, end=None, rays=4096):
     """Call ``work(first, last, rays)`` on chunks of pixels, with rays in tree units."""
-    total = int(np.prod(aim.shape))
+    end = int(np.prod(aim.shape)) if end is None else end
+    total = end - begin
     count = num_threads(threads or table.threads)
-    chunk = max(1, min(4096 // aim.samples + 1, total // count + 1))
+    chunk = max(1, min(rays // aim.samples + 1, total // count + 1))
     scale = table.raytree.scale
 
     def one(first):
-        last = min(first + chunk, total)
+        last = min(first + chunk, end)
         o, d, near, far = aim.rays(first, last)
         o, near, far = np.array(o / scale), near / scale, far / scale
         return work(first, last, (o, np.ascontiguousarray(d), near, far))
 
-    return thread_map(one, range(0, total, chunk), count)
+    return thread_map(one, range(begin, end, chunk), count)
+
+
+def _on_gpu(backend, table, aim, mode, power, values, back, nq, threads, batch=2**21):
+    """Rows of the image in float32. Rays are set up in float64, a batch at a time."""
+    tree = table.raytree
+    on_device, columns = tree.on(backend), backend.values(np.ascontiguousarray(values, np.float32))
+    window = tree.arrays(table, aim)[2:]
+    total, k = int(np.prod(aim.shape)), aim.samples
+    size = max(1, batch // k)
+    back = np.asarray(back, np.float32)
+    out = []
+    for first in range(0, total, size):
+        last = min(first + size, total)
+        n = (last - first) * k
+        cell, inside = np.empty((n, 3), np.int32), np.empty((n, 3), np.float32)
+        start, rest = np.empty(n, np.float32), np.empty(n, np.float32)
+        direction = np.empty((n, 3), np.float32)
+
+        def prepare(i, j, rays, to=(cell, inside, start, rest), direction=direction, first=first):
+            part = slice((i - first) * k, (j - first) * k)
+            kernels.begin(*window, *rays, *(a[part] for a in to))
+            direction[part] = rays[1]
+
+        _run(table, aim, prepare, threads, first, last, rays=2**15)
+        rays = cell, inside, start, rest, direction
+        out.append(backend.run(on_device, columns, back, rays, mode, power, k, nq))
+    return np.concatenate(out).astype(float)
+
+
+def _largest(values):
+    """Largest finite magnitude of each column: float32 cannot hold every unit system."""
+    size = np.where(np.isfinite(values), np.abs(values), 0.0).max(axis=0, initial=0.0)
+    return np.where(size > 0, size, 1.0)
 
 
 def _names(names):
@@ -108,7 +158,8 @@ def _check(camera):
         raise ValueError("samples is a whole number of rays per pixel axis")
 
 
-def trace(table, camera, fields, weight=None, operation="integral", per_solid_angle=False, threads=None):
+def trace(table, camera, fields, weight=None, operation="integral", per_solid_angle=False, backend=None,
+          threads=None):  # fmt: skip
     if operation not in ("integral", "max"):
         raise ValueError("operation is 'integral' or 'max'")
     if (weight is not None or per_solid_angle) and operation == "max":
@@ -126,15 +177,19 @@ def trace(table, camera, fields, weight=None, operation="integral", per_solid_an
     values[:, -1] = weights
     tree = table.raytree
     arrays = tree.arrays(table, aim)
-    out = np.empty((int(np.prod(aim.shape)), values.shape[1]))
+    pixels = int(np.prod(aim.shape))
+    out = np.empty((pixels, values.shape[1]))
     kind = 1 if operation == "max" else 0
-    _run(
-        table, aim,
-        lambda i, j, rays: kernels.integrate(
-            *arrays, *rays, aim.samples, values, per_solid_angle, kind, out[i:j]
-        ),
-        threads,
-    )  # fmt: skip
+    device = gpu.choose(backend, pixels * aim.samples, len(table), tree.fits_gpu)
+    if device:
+        top = _largest(values)
+        out = _on_gpu(device, table, aim, kind, per_solid_angle, values / top, [0], len(top), threads) * top
+    else:
+
+        def work(i, j, rays):
+            kernels.integrate(*arrays, *rays, aim.samples, values, per_solid_angle, kind, out[i:j])
+
+        _run(table, aim, work, threads)
     data, out_units = {}, {}
     scale = tree.scale**3 if per_solid_angle else tree.scale
     power = "*code_length**3" if per_solid_angle else "*code_length"
@@ -152,7 +207,7 @@ def trace(table, camera, fields, weight=None, operation="integral", per_solid_an
     return RayImage(data, out_units, camera, aim.basis, aim.extent, norm, {}, table.ds.units)
 
 
-def radiate(table, camera, emission, absorption, background=None, threads=None):
+def radiate(table, camera, emission, absorption, background=None, backend=None, threads=None):
     emission = _names(emission)
     absorption = [absorption] if isinstance(absorption, str) else list(absorption)
     if len(absorption) == 1:
@@ -192,13 +247,20 @@ def radiate(table, camera, emission, absorption, background=None, threads=None):
     out, depth = np.empty(shape), np.empty(shape)
     j_values = np.stack([np.asarray(c, float) for c in columns], axis=1)
     k_values = np.stack(kappa, axis=1)
-    _run(
-        table, aim,
-        lambda i, j, rays: kernels.transfer(
-            *arrays, *rays, aim.samples, tree.scale, j_values, k_values, back, out[i:j], depth[i:j]
-        ),
-        threads,
-    )  # fmt: skip
+    nq = len(emission)
+    device = gpu.choose(backend, shape[0] * aim.samples, len(table), tree.fits_gpu and nq <= CHANNELS)
+    if device:
+        top = _largest(j_values)
+        values = np.concatenate([j_values / top, np.minimum(k_values * tree.scale, 1e30)], axis=1)
+        both = _on_gpu(device, table, aim, LIGHT, False, values, back / (top * tree.scale), nq, threads)
+        out, depth = both[:, :nq] * (top * tree.scale), both[:, nq:]
+    else:
+
+        def work(i, j, rays):
+            fixed = aim.samples, tree.scale, j_values, k_values, back
+            kernels.transfer(*arrays, *rays, *fixed, out[i:j], depth[i:j])
+
+        _run(table, aim, work, threads)
     data = {f: out[:, q].reshape(aim.shape) for q, f in enumerate(emission)}
     tau = {f: depth[:, q].reshape(aim.shape) for q, f in enumerate(emission)}
     return RayImage(data, out_units, camera, aim.basis, aim.extent, None, tau, table.ds.units)

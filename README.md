@@ -2,7 +2,8 @@
 
 Fast, modular analysis of RAMSES simulations in Python. Version 2 is under
 development: **reading, user-defined fields, maps, profiles, fluxes, gradients, gravity and
-ray-tracing work; GPU support, catalogues, movies and the rest do not exist yet.**
+ray-tracing work, the last also on Apple GPUs (NVIDIA untested); catalogues, movies and the rest do
+not exist yet.**
 The Fortran version is on the `master` branch.
 
 ```bash
@@ -31,7 +32,8 @@ cells.trace(oz.Healpix(64), "density")        # all-sky column density
 
 Reads RAMSES and mini-ramses outputs in 1D, 2D and 3D. See [reading](docs/reading.md),
 [defining fields](docs/fields.md), [maps and profiles](docs/maps_and_profiles.md),
-[neighbours, gradients and gravity](docs/neighbours_and_gravity.md) and [rays](docs/rays.md).
+[neighbours, gradients and gravity](docs/neighbours_and_gravity.md), [rays](docs/rays.md) and
+[GPUs](docs/gpu.md).
 
 ## Tests
 

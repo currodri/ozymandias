@@ -24,7 +24,7 @@ sky["density"].to("g/cm**2")                                       # ring order,
 
 `samples=4` averages 4 x 4 rays per pixel. Distances count from the camera. One ray sees only the cells on
 its path, so small cells between rays are missed: raise `samples` or `nside` when totals matter.
-For plain column maps `project` is faster and exact.
+For plain column maps `project` is exact. Large images can use a [GPU](gpu.md).
 
 ## What to do along the rays
 

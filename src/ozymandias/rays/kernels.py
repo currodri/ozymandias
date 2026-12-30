@@ -230,3 +230,20 @@ def crossings(roots, child, size, wrap, finest, low, high, origins, directions, 
             t = stop
         if not fill:
             start[r] = count
+
+
+@njit(**_JIT)
+def begin(size, wrap, finest, low, high, origins, directions, near, far, cell, inside, start, rest):
+    """First cell of each ray and the position in it, for backends that work in float32.
+
+    ``rest`` is the length to follow, 0 for rays that miss.
+    """
+    p, o = np.zeros(3, np.int64), np.empty(3)
+    for r in range(len(origins)):
+        o[:] = origins[r]
+        d = directions[r]
+        t, end = _start(o, d, low, high, size, wrap, finest, near[r], far[r], p)
+        start[r], rest[r] = t, max(end - t, 0.0)
+        for a in range(3):
+            cell[r, a] = p[a] if t < end else 0
+            inside[r, a] = min(max(o[a] + d[a] * t - p[a], 0.0), 1.0) if t < end else 0.0

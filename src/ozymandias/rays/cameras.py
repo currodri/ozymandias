@@ -4,9 +4,37 @@ unit)`` or unyt quantities; positions default to the centre of the table's frame
 from dataclasses import dataclass
 
 import numpy as np
+from numba import njit
 
 from ..reduce.maps import _window, camera
 from . import healpix
+
+
+@njit(cache=True, nogil=True)
+def _plane(first, last, nx, k, corner, px, basis):
+    """Points of pixels ``first`` to ``last``, k x k in each, on the image plane."""
+    out = np.empty(((last - first) * k * k, 3))
+    r = 0
+    for pixel in range(first, last):
+        for b in range(k):
+            v = corner[1] + px * (pixel // nx + (b + 0.5) / k)
+            for a in range(k):
+                u = corner[0] + px * (pixel % nx + (a + 0.5) / k)
+                for c in range(3):
+                    out[r, c] = u * basis[0, c] + v * basis[1, c]
+                r += 1
+    return out
+
+
+@njit(cache=True, nogil=True)
+def _pinhole(first, last, nx, k, corner, px, basis):
+    """Unit vectors from the pinhole through those points, on a plane at distance 1."""
+    out = _plane(first, last, nx, k, corner, px, basis)
+    for d in out:
+        for c in range(3):
+            d[c] -= basis[2, c]
+        d /= np.sqrt(d[0] ** 2 + d[1] ** 2 + d[2] ** 2)
+    return out
 
 
 @dataclass(frozen=True)
@@ -35,13 +63,10 @@ class Parallel:
         front = center + reach * basis[2]
         k = self.samples
 
+        fixed = nx, k, np.asarray(corner, float), float(px), basis
+
         def rays(first, last):
-            pixel = np.arange(first, last)
-            part = (np.arange(k) + 0.5) / k
-            u = corner[0] + px * (pixel % nx)[:, None, None] + px * part[None, None, :]
-            v = corner[1] + px * (pixel // nx)[:, None, None] + px * part[None, :, None]
-            u, v = (a.reshape(-1, 1) for a in np.broadcast_arrays(u, v))
-            origin = front + u * basis[0] + v * basis[1]
+            origin = _plane(first, last, *fixed) + front
             n = len(origin)
             return origin, np.broadcast_to(-basis[2], (n, 3)), np.zeros(n), np.full(n, 2 * reach)
 
@@ -78,14 +103,10 @@ class Perspective:
         px = 2 * np.tan(np.radians(self.fov) / 2) / nx
         k = self.samples
 
+        fixed = nx, k, np.array([-nx / 2, -ny / 2]) * px, float(px), basis
+
         def rays(first, last):
-            pixel = np.arange(first, last)
-            part = (np.arange(k) + 0.5) / k
-            u = px * ((pixel % nx)[:, None, None] + part[None, None, :] - nx / 2)
-            v = px * ((pixel // nx)[:, None, None] + part[None, :, None] - ny / 2)
-            u, v = (a.reshape(-1, 1) for a in np.broadcast_arrays(u, v))
-            d = u * basis[0] + v * basis[1] - basis[2]
-            d /= np.linalg.norm(d, axis=1)[:, None]
+            d = _pinhole(first, last, *fixed)
             n = len(d)
             return np.broadcast_to(origin, (n, 3)), d, np.full(n, near), np.full(n, far)
 

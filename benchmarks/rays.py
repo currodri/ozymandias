@@ -1,6 +1,7 @@
 """Ray-tracing speed on one output, and lines compared with yt if it is installed.
 
 python benchmarks/rays.py OUTPUT [THREADS] [save.npz]
+python benchmarks/rays.py --gpu OUTPUT [FIELD]      # CPU against GPU
 python benchmarks/rays.py --yt OUTPUT save.npz      # in an environment with yt
 """
 
@@ -44,6 +45,34 @@ def ours(path, threads=None, save=None):
         np.savez(save, *[np.array(k) for k in kept])
 
 
+def on_gpu(path, field="density"):
+    import ozymandias as oz
+
+    cells = oz.load(path).cells()
+    width = cells.ds.meta.width
+    cells.raytree  # noqa: B018
+    tilted = dict(los=[1, 2, 3], width=np.sqrt(3) * width[0])
+    views = {f"parallel, {n} x {n}": oz.Parallel(**tilted, resolution=n) for n in (100, 200, 400, 1024, 2048)}
+    views["perspective, 1024 x 1024"] = oz.Perspective(
+        width * [0.5, 0.5, 2.2], [0, 0, -1], fov=35, resolution=1024
+    )
+    views["HEALPix, nside 256"] = oz.Healpix(256)
+    calls = {k: lambda b, v=v: cells.trace(v, field, backend=b) for k, v in views.items()}
+    view = views["parallel, 1024 x 1024"]
+    calls["emission and absorption, 1024 x 1024"] = lambda b: cells.radiate(view, field, "1 / dx", backend=b)
+    print(f"{len(cells)} cells, best of 5, ms{'CPU':>17}{'GPU':>9}")
+    for name, call in calls.items():
+        best = []
+        for backend in ("cpu", "gpu"):
+            times = []
+            for _ in range(6):  # the first may compile
+                start = time.perf_counter()
+                call(backend)
+                times.append(time.perf_counter() - start)
+            best.append(1e3 * min(times[1:]))
+        print(f"{name:<38}{best[0]:9.1f}{best[1]:9.1f}")
+
+
 def yt(path, save):
     import yt
 
@@ -70,5 +99,7 @@ def yt(path, save):
 if __name__ == "__main__":
     if sys.argv[1] == "--yt":
         yt(*sys.argv[2:4])
+    elif sys.argv[1] == "--gpu":
+        on_gpu(*sys.argv[2:4])
     else:
         ours(sys.argv[1], int(sys.argv[2]) if len(sys.argv) > 2 else None, *sys.argv[3:4])

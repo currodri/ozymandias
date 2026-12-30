@@ -76,3 +76,26 @@ Preparing the cells takes 0.2 s once. The last two rows are single runs at 16 co
 other socket, and may be pessimistic. Three lines through the box (121, 172 and 156 cells) match `ds.ray` of yt: the
 same cells in the same order, equal densities, and lengths equal to 6e-16 of the line. Speed was not
 compared with yt.
+
+## Ray-tracing on a GPU, 2026-12-30, Apple M4 Max
+
+`rays.py --gpu` on the mesh of `gravity_3d` (0.83 M cells), tracing `level`, through the public functions with every
+transfer included. 14 CPU threads in float64 against the GPU in float32, best of 5; the laptop was in normal use.
+
+| View | CPU | GPU | Ratio |
+|---|---|---|---|
+| Parallel, 100 x 100 | 5 ms | 13 ms | 0.4 |
+| Parallel, 200 x 200 | 9 ms | 13 ms | 0.7 |
+| Parallel, 400 x 400 | 43 ms | 15 ms | 2.9 |
+| Parallel, 1024 x 1024 | 231 ms | 29 ms | 8 |
+| Parallel, 2048 x 2048 | 878 ms | 74 ms | 12 |
+| Perspective, 1024 x 1024 | 260 ms | 29 ms | 9 |
+| HEALPix, nside 256 | 376 ms | 27 ms | 14 |
+| Emission and absorption, 1024 x 1024 | 173 ms | 15 ms | 11 |
+
+**Native or Quadrants.** The same marcher written for MLX/Metal took 4.7-6.2 ms per million-ray image, transfers
+included, and with Quadrants 1.6 on Metal 14-15 ms, both equally accurate. Kernel time alone favoured native by
+1.4-2.2 times. The limit set beforehand was 1.5, so the backends are native. Quadrants was not tried on NVIDIA.
+
+`glamdring_gpu.sh` tests and times the NVIDIA backend, which has only been compiled so far. numba-cuda 0.30 needs
+NumPy below 2.5 and is in maintenance mode; its developers point to Numba-CUDA-MLIR for new work.
