@@ -22,6 +22,7 @@ class Map:
     weight: str | None
     weights: np.ndarray | None = None  # sum of weights per pixel, in code units
     registry: object = field(default=None, repr=False)
+    when: dict | None = None  # "time" in seconds, since the Big Bang if there is a "redshift"
 
     def __getitem__(self, name):
         return unyt.unyt_array(self.data[name], self.units[name], registry=self.registry)
@@ -36,6 +37,16 @@ class Map:
         """Extent for ``imshow(..., origin="lower", extent=...)`` in another unit."""
         values = unyt.unyt_array(self.extent, "code_length", registry=self.registry)
         return tuple(values.to_value(unit).tolist())
+
+
+def moment(ds):
+    """The time of an output, as results keep it."""
+    from ..finders.cosmology import Cosmology
+
+    cosmology = Cosmology.of(ds)
+    if cosmology is None:
+        return {"time": float(ds.meta.time * ds.meta.unit_t), "redshift": None}
+    return {"time": float(cosmology.seconds()), "redshift": float(1 / cosmology.a - 1)}
 
 
 _NAMED = {
@@ -396,7 +407,9 @@ def project(table, fields, weight=None, los="z", up=None, width=None, resolution
     nx, ny = shape
     extent = (corner[0], corner[0] + nx * px, corner[1], corner[1] + ny * px)
     extent = tuple(float(e) for e in extent)
-    return Map(data, out_units, extent, basis, table.frame.center, depth, weight, norm.copy(), ds.units)
+    return Map(
+        data, out_units, extent, basis, table.frame.center, depth, weight, norm.copy(), ds.units, moment(ds)
+    )
 
 
 def slice_plane(table, fields, los="z", up=None, width=None, resolution=512):
@@ -429,4 +442,5 @@ def slice_plane(table, fields, los="z", up=None, width=None, resolution=512):
         None,
         None,
         ds.units,
+        moment(ds),
     )

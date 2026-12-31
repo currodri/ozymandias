@@ -83,6 +83,17 @@ units, `table.raw("name")` a plain array in code units.
 .. autofunction:: ozymandias.export.text
 ```
 
+## Pictures
+
+```{eval-rst}
+.. autofunction:: picture
+.. autoclass:: Panel
+   :no-index:
+.. autofunction:: use_style
+.. autofunction:: label_lines
+.. autofunction:: colorbar
+```
+
 ## Movies
 
 ```{eval-rst}

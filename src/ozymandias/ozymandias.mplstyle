@@ -1,0 +1,66 @@
+# Loaded by ozymandias.use_style(), which also makes the font known to Matplotlib
+font.family: Fira Sans, DejaVu Sans
+font.size: 10.5
+mathtext.fontset: custom
+mathtext.rm: Fira Sans
+mathtext.it: Fira Sans:italic
+mathtext.bf: Fira Sans:medium
+mathtext.cal: Fira Sans:italic
+mathtext.sf: Fira Sans
+mathtext.fallback: stixsans
+axes.formatter.use_mathtext: True
+axes.formatter.min_exponent: 3
+text.color: 1d2733
+
+# five colours that differ for every kind of colour vision, then a grey for context
+axes.prop_cycle: cycler("color", ["1b659d", "d1435b", "e39a1f", "2a9170", "7f56b0", "8a8f98"])
+axes.edgecolor: 1d2733
+axes.labelcolor: 1d2733
+axes.linewidth: 0.8
+axes.labelsize: 11.5
+axes.labelpad: 2.5
+axes.titlesize: 11.5
+axes.titleweight: medium
+axes.titlelocation: left
+axes.axisbelow: True
+axes.xmargin: 0
+axes.ymargin: 0.04
+axes.spines.top: False
+axes.spines.right: False
+
+xtick.color: 1d2733
+ytick.color: 1d2733
+xtick.minor.visible: True
+ytick.minor.visible: True
+xtick.major.pad: 2.5
+ytick.major.pad: 2.5
+xtick.major.size: 4
+ytick.major.size: 4
+xtick.minor.size: 2
+ytick.minor.size: 2
+xtick.major.width: 0.8
+ytick.major.width: 0.8
+xtick.minor.width: 0.5
+ytick.minor.width: 0.5
+
+lines.linewidth: 2.2
+lines.solid_capstyle: round
+lines.dash_capstyle: round
+grid.color: e4e7eb
+grid.linewidth: 0.6
+legend.frameon: False
+legend.handlelength: 1.6
+legend.borderaxespad: 0.3
+legend.labelspacing: 0.3
+image.cmap: magma
+
+# little empty space: small figures, close together
+figure.figsize: 4.6, 2.9
+figure.constrained_layout.use: True
+figure.constrained_layout.w_pad: 0.02
+figure.constrained_layout.h_pad: 0.02
+figure.constrained_layout.wspace: 0.015
+figure.constrained_layout.hspace: 0.015
+figure.dpi: 140
+savefig.dpi: 200
+savefig.pad_inches: 0.02

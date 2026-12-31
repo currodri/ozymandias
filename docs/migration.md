@@ -71,6 +71,6 @@ If a published result rests on one of these, repeat it before you compare.
 
 ## Not in version 3
 
-The plotting functions (`plot_single_galaxy_projection` and others) have no counterpart: maps are arrays with units for
-Matplotlib, and `examples/projection_modes.py` is a start. The cubic interpolation of cooling tables and the
+The other plotting functions have no counterpart: maps, profiles and histograms are arrays with units for Matplotlib. For
+`plot_single_galaxy_projection` use [`oz.picture`](maps_and_profiles.md#pictures). The cubic interpolation of cooling tables and the
 diffusion coefficients of cosmic rays are left to your field files.

@@ -12,8 +12,6 @@ Sod, is the content of the sample.
 :tags: [remove-cell]
 import os
 os.chdir(os.environ.get("OZY_SAMPLES", "."))
-import matplotlib.pyplot as plt
-plt.rcParams.update({"figure.dpi": 110, "axes.spines.top": False, "axes.spines.right": False})
 ```
 
 ```{code-cell} python
@@ -22,6 +20,8 @@ import numpy as np
 
 import ozymandias as oz
 from ozymandias import samples
+
+oz.use_style()
 
 ds = oz.load(samples.write("tube"))
 ds.define("sound", "sqrt(1.4 * pressure / density)")
@@ -35,7 +35,7 @@ Cells come in the order of the files. Sort them by position to draw lines:
 
 ```{code-cell} python
 order = np.argsort(tube["x"])
-fig, axes = plt.subplots(2, 3, figsize=(11, 5), sharex=True, layout="constrained")
+fig, axes = plt.subplots(2, 3, figsize=(8.4, 3.9), sharex=True)
 for ax, name in zip(axes.flat, ("density", "pressure", "velocity_x", "mach", "entropy", "level")):
     ax.plot(tube["x"][order], tube[name][order], ".-", ms=4, lw=0.8)
     ax.set_title(name)

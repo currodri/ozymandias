@@ -8,7 +8,7 @@ import unyt
 from .. import gpu
 from ..gpu.march import CHANNELS, LIGHT
 from ..parallel import num_threads, thread_map
-from ..reduce.maps import weights_of
+from ..reduce.maps import moment, weights_of
 from . import kernels
 from .cameras import Lines
 
@@ -69,6 +69,7 @@ class RayImage:
     weights: np.ndarray | None = None
     optical_depth: dict = field(default_factory=dict)
     registry: object = field(default=None, repr=False)
+    when: dict | None = None  # as in Map
 
     def __getitem__(self, name):
         return unyt.unyt_array(self.data[name], self.units[name], registry=self.registry)
@@ -205,7 +206,9 @@ def trace(table, camera, fields, weight=None, operation="integral", per_solid_an
                 image, out_units[name] = np.where(norm != 0, out[:, q] / norm, np.nan), unit
         data[name] = image.reshape(aim.shape)
     norm = None if kind == 1 else (norm * scale).reshape(aim.shape)
-    return RayImage(data, out_units, camera, aim.basis, aim.extent, norm, {}, table.ds.units)
+    return RayImage(
+        data, out_units, camera, aim.basis, aim.extent, norm, {}, table.ds.units, moment(table.ds)
+    )
 
 
 def radiate(table, camera, emission, absorption, background=None, backend=None, threads=None):
@@ -264,7 +267,9 @@ def radiate(table, camera, emission, absorption, background=None, backend=None, 
         _run(table, aim, work, threads)
     data = {f: out[:, q].reshape(aim.shape) for q, f in enumerate(emission)}
     tau = {f: depth[:, q].reshape(aim.shape) for q, f in enumerate(emission)}
-    return RayImage(data, out_units, camera, aim.basis, aim.extent, None, tau, table.ds.units)
+    return RayImage(
+        data, out_units, camera, aim.basis, aim.extent, None, tau, table.ds.units, moment(table.ds)
+    )
 
 
 def crossings(table, camera, threads=None):

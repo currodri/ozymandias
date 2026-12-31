@@ -51,6 +51,10 @@ class Cosmology:
         m, lam = self.omega_m, self.omega_l
         return quad(lambda a: np.sqrt(a) / np.sqrt(m + (1 - m - lam) * a + lam * a**3), 0, self.a)[0]
 
+    def seconds(self):
+        """Time since the Big Bang."""
+        return self.age() / (self.h0 * 1e5) * 3.0856775814913673e24
+
     def tophat(self):
         """Virial density over the mean one, for a sphere that collapses now."""
         lam, half = self.omega_l, 0.5 * self.age()

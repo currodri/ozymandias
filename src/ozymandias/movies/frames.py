@@ -11,6 +11,7 @@ import unyt
 
 from ..dataset import _registry, load
 from ..fields.compiler import evaluate
+from ..fields.dimensions import UnitError
 from ..fields.registry import FieldSet, MissingField
 from ..finders.cosmology import Cosmology
 from ..io.base import Field, Metadata
@@ -65,7 +66,7 @@ class _Reader:
 def _age(meta, cosmology):
     if cosmology is None:
         return meta.time * meta.unit_t
-    return cosmology.age() / (cosmology.h0 * 1e5) * 3.0856775814913673e24
+    return cosmology.seconds()
 
 
 class Frame:
@@ -127,6 +128,12 @@ class Frame:
         return self.eval(name)
 
     def eval(self, expression, units=None):
+        if self.image.units.get(expression) is not None:  # also names with another meaning, like "level"
+            values = self.image[expression]
+            try:
+                return values.to(units) if units else values
+            except unyt.exceptions.UnitConversionError as error:
+                raise UnitError(f"{expression!r} has other units: {error}") from None
         fields = self.fields
         raw = self.reader.cell_fields
         if expression in self.image.units:

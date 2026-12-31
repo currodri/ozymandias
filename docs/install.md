@@ -19,6 +19,7 @@ Some parts need more packages. Name them in brackets, for example `"ozymandias-r
 | Extra | For |
 |---|---|
 | `gravity` | forces and potentials of the masses you name |
+| `plots` | [pictures and the plot style](maps_and_profiles.md#pictures) |
 | `movies` | [movies](movies.md) and `ozy movie` |
 | `viewer` | the [3D viewer](viewer.md) and `ozy view` |
 | `metal`, `cuda` | [ray-tracing on a GPU](gpu.md), from Apple or NVIDIA |

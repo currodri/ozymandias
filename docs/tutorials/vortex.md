@@ -12,8 +12,6 @@ Its curl is known, which makes it a good place to see how derivatives behave on 
 :tags: [remove-cell]
 import os
 os.chdir(os.environ.get("OZY_SAMPLES", "."))
-import matplotlib.pyplot as plt
-plt.rcParams.update({"figure.dpi": 110, "axes.spines.top": False, "axes.spines.right": False})
 ```
 
 ```{code-cell} python
@@ -22,6 +20,8 @@ import numpy as np
 
 import ozymandias as oz
 from ozymandias import samples
+
+oz.use_style()
 
 ds = oz.load(samples.write("vortex"))
 ds.define("speed", "norm(velocity)")
@@ -33,14 +33,8 @@ cells
 Everything works as in 3D. In 2D a map is the picture itself, so `project` gives the mean in each pixel:
 
 ```{code-cell} python
-names = ["level", "speed", "spin"]
-m = cells.project(names, resolution=512)
-fig, axes = plt.subplots(1, 3, figsize=(13, 3.6), layout="constrained")
-for ax, name, cmap in zip(axes, names, ("Greys", "viridis", "RdBu_r")):
-    limits = dict(vmin=-12, vmax=12) if name == "spin" else {}
-    im = ax.imshow(m[name], origin="lower", extent=m.extent, cmap=cmap, **limits)
-    ax.set_title(name)
-    plt.colorbar(im, ax=ax, shrink=0.8)
+m = cells.project(["level", "speed", "spin"], resolution=512)
+oz.picture([[m]], ["level:Blues:lin:5:9", "speed:viridis:lin", "spin:RdBu_r:lin:-12:12"], clock="none");
 ```
 
 ## Is the curl right?
@@ -48,11 +42,11 @@ for ax, name, cmap in zip(axes, names, ("Greys", "viridis", "RdBu_r")):
 ```{code-cell} python
 r = np.sort(cells["radius"].d)
 exact = np.select([r < 0.2, r < 0.4], [np.full_like(r, 10), 2 / r - 10], 0)
-fig, ax = plt.subplots(figsize=(6, 3.5))
+fig, ax = plt.subplots()
 ax.plot(cells["radius"], cells["spin"], ".", ms=2, label="cells")
 ax.plot(r, exact, "k", lw=1, label="exact")
 ax.set(xlabel="radius", ylabel="curl of the velocity", xlim=(0, 0.6))
-ax.legend(frameon=False);
+oz.label_lines(ax);
 ```
 
 The curl jumps at both edges, and cells next to a jump see both sides of it. Elsewhere it is right to:
@@ -71,11 +65,11 @@ The pressure holds the vortex together: its gradient equals the centripetal forc
 forces = ["dot(grad(pressure), rhat)", "density * speed**2 / radius"]
 p = cells.profile("radius", forces, bins=40, limits=(0, 0.5))
 r = p.centers
-fig, ax = plt.subplots(figsize=(6, 3.5))
+fig, ax = plt.subplots()
 for name, style in zip(forces, ("-", "k:")):
     ax.plot(r, p[name], style, label=name)
 ax.set(xlabel="radius")
-ax.legend(frameon=False);
+ax.legend();
 ```
 
 `volume` is an area in 2D, so `density * volume` is a mass per unit of length.

@@ -1,9 +1,9 @@
 # Tutorials
 
-Each one makes a small output on your computer and works through it. They run on every build of these pages, so
-the figures come from the code shown.
+The first three make a small output on your computer and work through it. They run on every build of these pages, so
+the figures come from the code shown. The last one shows the same steps on a cosmological simulation.
 
-::::{grid} 1 1 3 3
+::::{grid} 1 1 2 2
 :gutter: 3
 
 :::{grid-item-card} A galaxy, in 3D
@@ -24,6 +24,12 @@ Vorticity from the mesh operators, and maps of a plane.
 
 Profiles across a shock, beside the exact solution.
 :::
+:::{grid-item-card} NUT, a galaxy with cosmic rays
+:link: nut
+:link-type: doc
+
+A cosmological zoom with magnetic fields, cosmic rays and radiation: maps, pressures against gravity, an outflow.
+:::
 ::::
 
 ```{toctree}
@@ -33,4 +39,5 @@ Profiles across a shock, beside the exact solution.
 galaxy
 vortex
 tube
+nut
 ```

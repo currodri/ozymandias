@@ -243,7 +243,7 @@ def _columns(n):
     return n if n <= 4 else int(np.ceil(np.sqrt(n * 1.8)))
 
 
-def _image(ax, frame, panel, limits):
+def _image(ax, frame, panel, limits, empty="0.5", clear=()):
     """Draw a panel; the coloured image, or None for a composite."""
     import matplotlib
 
@@ -252,7 +252,7 @@ def _image(ax, frame, panel, limits):
     colour = None
     if len(values) == 1:
         low, high = limits[0]
-        colormap = matplotlib.colormaps[panel.colormap].with_extremes(bad="0.5")
+        colormap = matplotlib.colormaps[panel.colormap].with_extremes(bad=empty)
         colour = ax.imshow(
             _shown(values[0], panel, low), origin="lower", extent=extent, cmap=colormap,
             norm=_norm(panel, low, high), aspect="auto",
@@ -268,7 +268,12 @@ def _image(ax, frame, panel, limits):
         ny, nx = u.shape
         x = extent[0] + (np.arange(nx) + 0.5) * (extent[1] - extent[0]) / nx
         y = extent[2] + (np.arange(ny) + 0.5) * (extent[3] - extent[2]) / ny
+        hidden = np.zeros(u.shape, bool)
+        for left, right, low, high in clear:
+            across, up = (np.arange(nx) + 0.5) / nx, (np.arange(ny) + 0.5) / ny
+            hidden |= ((across > left) & (across < right)) & ((up > low) & (up < high))[:, None]
         if np.any(u) or np.any(v):
+            u, v = (np.ma.array(c, mask=hidden) for c in (u, v)) if clear else (u, v)
             lines = dict(density=0.8, color="white", linewidth=0.6, arrowsize=0.6)
             ax.streamplot(x, y, u, v, **lines)
     ax.set(xlim=extent[:2], ylim=extent[2:])

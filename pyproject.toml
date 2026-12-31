@@ -8,8 +8,8 @@ dynamic = ["version"]
 description = "Fast, modular analysis of RAMSES simulations"
 readme = "README.md"
 requires-python = ">=3.11"
-license = "BSD-3-Clause"
-license-files = ["LICENSE"]
+license = "BSD-3-Clause AND OFL-1.1"
+license-files = ["LICENSE", "src/ozymandias/fonts/OFL.txt"]
 authors = [{ name = "Curro Rodriguez" }]
 keywords = ["astrophysics", "simulations", "RAMSES", "AMR"]
 classifiers = [
@@ -27,6 +27,7 @@ dependencies = ["numpy>=1.26", "numba>=0.60", "unyt>=3.0", "h5py>=3.10", "scipy>
 metal = ["mlx>=0.30; sys_platform == 'darwin'"]
 cuda = ["numba-cuda[cu12]>=0.30; sys_platform == 'linux'", "numpy<2.5; sys_platform == 'linux'"]
 gravity = ["pytreegrav>=1.5"]
+plots = ["matplotlib>=3.8"]
 movies = ["matplotlib>=3.8", "imageio-ffmpeg>=0.5"]
 viewer = ["wgpu>=0.30", "rendercanvas>=3.1", "glfw>=2.7", "imgui-bundle>=1.92", "matplotlib>=3.8", "imageio-ffmpeg>=0.5"]
 test = ["pytest>=8", "pytest-xdist", "pytreegrav>=1.5", "astropy-healpix", "vtk>=9.3", "matplotlib>=3.8", "imageio-ffmpeg>=0.5", "wgpu>=0.30", "rendercanvas>=3.1", "imgui-bundle>=1.92"]

@@ -5,7 +5,7 @@ Everything here takes field names or expressions, on cells, particles or a filte
 ```python
 gas = ds.cells(ds.sphere(center, (20, "kpc")))
 m = gas.project(["density", "speed"], weight="density", los=[1, 2, 3], resolution=1024)
-plt.imshow(m["speed"].to("km/s"), origin="lower", extent=m.extent_in("kpc"))
+oz.picture(m)
 ```
 
 `examples/projection_modes.py` draws every kind of view of one output.
@@ -37,6 +37,51 @@ plt.imshow(m["speed"].to("km/s"), origin="lower", extent=m.extent_in("kpc"))
 In a periodic box, cells are placed at their copy nearest to the centre. Views along the grid no larger
 than the box also show the other half of cells that cross its edge. Tilted or larger views do not.
 
+## Pictures
+
+`oz.picture` draws maps, slices and views of cameras edge to edge, without axes. The redshift (or the time, if the simulation
+does not expand), a scale bar and the colour bars are written on the images. It needs Matplotlib and returns a figure.
+
+```python
+rows = [gas.project(["density", "speed"], weight="density", los=los, width=(width, "kpc"))
+        for los, width in (("faceon", (20, 20)), ("edgeon", (20, 10)))]
+fig = oz.picture(rows, [
+    oz.Panel("density", "gas", "g/cm**3", "magma"),
+    oz.Panel("speed", "speed", "km/s", "viridis", "linear", limits=(0, 300)),
+], circles=(8, "kpc"))
+fig.savefig("galaxy.png")
+```
+
+- The items of `maps` are rows, and a row can be a list of maps: `[[a, b], [c, d]]`. One row of two maps is `[[a, b]]`.
+- Rows share the colours of each column, so each bar is drawn once. Heights follow the shape of the maps.
+- A panel shows a map or an expression of maps, in any unit. Without `limits`, the colours cover all but the lowest 1% and the
+  highest 0.2% of the pixels. Three fields make a red, green and blue image, and `streamlines` draws a vector over a panel.
+- Black is where there is no data; on a logarithmic scale zero has the lowest colour.
+- `fig.axes` are the panels, in code lengths from the centre, to draw more on them.
+
+The words are white, or dark where the image is bright.
+
+## The style of other plots
+
+Profiles, histograms and spectra are drawn with Matplotlib as usual. The package has a style for them, used only if you ask
+for it, and two helpers:
+
+```python
+oz.use_style()
+fig, ax = plt.subplots()
+for name in ("P_thermal", "P_magnetic"):
+    ax.loglog(p.centers.to("kpc"), p[name].to("erg/cm**3"), label=name)
+oz.label_lines(ax)                        # names at the ends of the lines instead of a legend
+
+fig, ax = plt.subplots()
+image = ax.pcolormesh(x, y, mass.T, norm=LogNorm(), cmap="magma_r")
+oz.colorbar(image, "mass [M⊙]")           # slim, above the axes, with its numbers inside
+```
+
+Axes are open, plots have little empty space, and the first five colours differ for every kind of colour vision. The typeface is
+[Fira Sans](https://github.com/mozilla/Fira), which comes with the package under the SIL Open Font License, so figures look the
+same on every machine and need no LaTeX. `plt.rcdefaults()` goes back to the usual look.
+
 ## Slices
 
 `gas.slice("density", los="x")` gives each pixel the value of the cell under its centre.
@@ -64,5 +109,6 @@ gas.flux("density", height=(5, "kpc"), thickness=(1, "kpc"))  # plane across the
 ```
 
 This is the integral of `field * (velocity . normal)` over the layer, divided by its thickness; inflow is
-negative. Cells are split into `samples**3` parts, because layers can be thinner than cells, but values are
+negative. The velocity is the one in the file: for a galaxy that moves through the box, give the frame its motion and
+use `velocity="velocity - bulk_velocity"`. Cells are split into `samples**3` parts, because layers can be thinner than cells, but values are
 constant within a cell: for a smooth flow the error falls with the square of the cell size.
