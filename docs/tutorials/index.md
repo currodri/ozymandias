@@ -1,7 +1,7 @@
 # Tutorials
 
 The first three make a small output on your computer and work through it. They run on every build of these pages, so
-the figures come from the code shown. The last one shows the same steps on a cosmological simulation.
+the figures come from the code shown. The last two show the same steps on real simulations.
 
 ::::{grid} 1 1 2 2
 :gutter: 3
@@ -30,6 +30,12 @@ Profiles across a shock, beside the exact solution.
 
 A cosmological zoom with magnetic fields, cosmic rays and radiation: maps, pressures against gravity, an outflow.
 :::
+:::{grid-item-card} Dust in a cloud and around a star
+:link: dust
+:link-type: doc
+
+Grain sizes, materials and PAHs, and a cloud as a dark nebula in front of starlight.
+:::
 ::::
 
 ```{toctree}
@@ -40,4 +46,5 @@ galaxy
 vortex
 tube
 nut
+dust
 ```

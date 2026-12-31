@@ -49,6 +49,30 @@ fly_through(ds.cells(), path, hydrogen, "cloud_flight.mp4", look_at=core, pace="
 
 `examples/fly_through.py` has the whole script, and [this page](movies.md#flights) all the options.
 
+## Dust
+
+The same cloud in front of starlight, reddened and hidden by its dust. [This page](tutorials/dust.md) has the code of the
+pictures in this section.
+
+::::{grid} 1 1 2 2
+:gutter: 2
+
+:::{grid-item}
+![The whole cloud in front of a bright background](images/dust_nebula_wide.jpg)
+:::
+:::{grid-item}
+![The filaments around the densest gas in front of a bright background](images/dust_nebula_near.jpg)
+:::
+::::
+
+Dust in a turbulent box, around a bubble that a massive star ionised:
+
+![Hydrogen, ionised fraction, dust to gas ratio, share of small grains, PAHs, and large silicate over carbon](images/dust_bubble.jpg)
+
+Small carbon grains and PAHs around the most massive star of the cloud:
+
+![Hydrogen, small carbon grains and PAHs around the most massive star](images/dust_cloud.jpg)
+
 ```{code-cell} python
 :tags: [remove-cell]
 import os
