@@ -15,6 +15,7 @@ ozy sample galaxy                    # a small output to try things on
 ozy info galaxy/output_00001         # what does it contain?
 ozy view galaxy/output_00001         # fly through it
 ozy movie RUN --panel dens           # movie from the maps that RAMSES wrote
+ozy fly output_00017 --from 0,0,0 --to 1,1,1 --panel density   # flight through one output
 ```
 
 `pip install ozymandias` installs an unrelated project.

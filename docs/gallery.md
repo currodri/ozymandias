@@ -5,7 +5,7 @@ kernelspec:
 ---
 # Gallery
 
-The first pictures are of NUT, a cosmological simulation. The rest are drawn by the code above them, from the sample galaxy of
+The first pictures are of real simulations. The rest are drawn by the code above them, from the sample galaxy of
 the [tutorial](tutorials/galaxy.md).
 
 ## A galaxy with cosmic rays and radiation
@@ -28,6 +28,26 @@ A hot outflow at z = 1.5, in a run without radiation:
 Pressures, and the share of gravity that each one balances:
 
 ![Pressures with radius, and the share of gravity that each one balances](images/nut_support.png)
+
+## A flight into a collapsing cloud
+
+From 2.6 pc away to the densest point, around it, and out on the other side. The camera slows down as it comes closer:
+
+```{raw} html
+<video class="oz-film" autoplay muted loop playsinline controls poster="_static/cloud_flight.jpg"
+       aria-label="A camera flies into a collapsing cloud, around its densest point and out again">
+  <source src="_static/cloud_flight.mp4" type="video/mp4">
+</video>
+```
+
+```python
+from ozymandias.movies import Panel, fly_through
+
+hydrogen = Panel("n_H", label="hydrogen")
+fly_through(ds.cells(), path, hydrogen, "cloud_flight.mp4", look_at=core, pace="zoom", seconds=14)
+```
+
+`examples/fly_through.py` has the whole script, and [this page](movies.md#flights) all the options.
 
 ```{code-cell} python
 :tags: [remove-cell]

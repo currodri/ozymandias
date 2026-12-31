@@ -15,7 +15,7 @@ import numpy as np
 
 from ..parallel import num_threads, thread_map
 from .figure import _TIMES, Panel, Style, extremes, images, text_colours, time_unit
-from .frames import Saved, Snapshots
+from .frames import Saved
 from .worker import arguments, work
 
 
@@ -33,14 +33,15 @@ def ffmpeg():
 
 def make_movie(source, panels, out, columns=None, first=None, last=None, every=1, fps=15, start=0,
                frames=None, resume=False, processes=None, percentiles=(1.0, 99.8), progress=None,
-               **style):  # fmt: skip
+               quality=18, **style):  # fmt: skip
     """Draw a movie and return the path of the file.
 
-    ``source`` is a ``MovieMaps`` or ``Snapshots``, or ``{name: source}`` to compare several: each is then a
-    row, showing its frame nearest in time to the first one's. ``panels`` are ``Panel`` objects or fields.
-    ``out`` ends in .mp4 or .gif. ``frames`` is a folder in which to keep the images; ``resume`` leaves
-    those already there. ``start`` is the time that counts as zero: a number in code units or ``(5, "Myr")``.
-    Other options are those of ``Style``.
+    ``source`` is a ``MovieMaps``, ``Snapshots`` or ``Flight``, or ``{name: source}`` to compare several: each
+    is then a row, showing its frame nearest in time to the first one's. ``panels`` are ``Panel``
+    objects or fields. ``out`` ends in .mp4 or .gif. ``frames`` is a folder in which to keep the images;
+    ``resume`` leaves those already there. ``start`` is the time that counts as zero: a number in code
+    units or ``(5, "Myr")``. ``quality`` is the CRF of the .mp4: lower is better and larger. Other options
+    are those of ``Style``.
     """
     sources = dict(source) if isinstance(source, dict) else {"": source}
     panels = [p if isinstance(p, Panel) else Panel(p) for p in ([panels] if _single(panels) else panels)]
@@ -105,7 +106,7 @@ def make_movie(source, panels, out, columns=None, first=None, last=None, every=1
         job["inks"] = text_colours(arguments(job, *tasks[i][:2]) for i in look)
         todo = [t for t in tasks if not (resume and t[2].is_file())]
         _run(job, todo, count, Path(temporary), progress)
-        return _encode([t[2] for t in tasks], out, fps, Path(temporary), bool(frames))
+        return _encode([t[2] for t in tasks], out, fps, Path(temporary), bool(frames), quality)
 
 
 def _single(panels):
@@ -119,8 +120,8 @@ def _seconds(unit):
 
 
 def _prepared(source, numbers, folder, resume, sinks):
-    """Views of snapshots are computed here, one after the other with all threads, and kept."""
-    if not isinstance(source, Snapshots):
+    """Views and flights are computed here, one after the other with all threads, and kept."""
+    if not getattr(source, "computed", False):
         return source
     folder.mkdir(exist_ok=True)
     saved = Saved(folder, numbers, source.definitions)
@@ -263,7 +264,7 @@ def _run(job, tasks, count, folder, progress):
                 errors.close()
 
 
-def _encode(files, out, fps, folder, kept):
+def _encode(files, out, fps, folder, kept, quality):
     tool = ffmpeg()
     if tool is None:
         if not kept:
@@ -281,7 +282,18 @@ def _encode(files, out, fps, folder, kept):
     if out.suffix == ".gif":
         how = ["-vf", "split[a][b];[a]palettegen[p];[b][p]paletteuse", "-loop", "0"]
     else:
-        how = ["-vf", even, "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
+        how = [
+            "-vf",
+            even,
+            "-c:v",
+            "libx264",
+            "-crf",
+            str(quality),
+            "-pix_fmt",
+            "yuv420p",
+            "-movflags",
+            "+faststart",
+        ]
     temporary = folder / f"movie{out.suffix}"
     command = [tool, "-y", "-loglevel", "error", "-framerate", str(fps), "-i", str(links / "%06d.png")]
     result = subprocess.run([*command, *how, str(temporary)], capture_output=True, text=True)

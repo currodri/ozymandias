@@ -98,7 +98,7 @@ units, `table.raw("name")` a plain array in code units.
 
 ```{eval-rst}
 .. automodule:: ozymandias.movies
-   :members: make_movie, movie_from_settings, MovieMaps, Snapshots, Panel
+   :members: make_movie, movie_from_settings, MovieMaps, Snapshots, Flight, fly_through, Panel
 ```
 
 ## The viewer

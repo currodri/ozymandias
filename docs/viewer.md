@@ -74,6 +74,8 @@ scene.movie(path, "zoom.mp4")
 scene.movie(Path3D.around(scene.view, (0, 0, 1), seconds=12), "turn.mp4")
 ```
 
+[`ozy fly`](movies.md#flights) follows the same saved path with bars, units and a scale on the film, and with several panels.
+
 ## Limits
 
 - 3D outputs only, and one output at a time. Movies of many outputs are described [here](movies.md).

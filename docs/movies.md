@@ -1,6 +1,7 @@
 # Movies
 
-From the maps that RAMSES writes while it runs (`movie1/`, `movie2/`, ...) or from views of snapshots. Install
+From the maps that RAMSES writes while it runs (`movie1/`, `movie2/`, ...), from views of snapshots, or of a
+[flight through one snapshot](#flights). Install
 with `pip install "ozymandias-ramses[movies]"`, which adds Matplotlib and an ffmpeg; one in the `PATH` is used first.
 
 ```bash
@@ -46,6 +47,51 @@ make_movie(
 after the other with all threads. With `frames="folder"` they and the images are kept, and `resume=True`
 continues from there. It does not notice that settings changed: use a new folder then.
 
+(flights)=
+## Flights through a snapshot
+
+Say where the camera starts and ends, what it looks at, and what each panel shows:
+
+```python
+from ozymandias.movies import Panel, fly_through
+
+fly_through(
+    ds.cells(),
+    [start, end],  # more points between them make a curve
+    [Panel("n_H", label="hydrogen"), Panel("temperature", colormap="inferno")],
+    "flight.mp4",
+    look_at=core,
+    method={"n_H": "column", "temperature": "mean"},
+    weight="density",
+    seconds=10,
+    fps=30,
+)
+```
+
+```bash
+ozy fly output_00017 --from 0.3,0,1.2 --to '1.9,1.7,1.6 pc' --look-at max:density --pace zoom \
+    --panel 'column [g/cm**2]=density' --seconds 10 --fps 30 -o flight.mp4
+```
+
+`max:FIELD` is the cell with the largest value. `examples/fly_through.py` made the film in the [gallery](gallery.md).
+
+| | |
+|---|---|
+| `method` | `"column"`, `"mean"` (by `weight`), `"max"`, or `"light"`: fields are emission, and `absorption` an inverse length |
+| `look_at` | a place, or one for each point of the path; without it the camera looks ahead |
+| `pace` | `"smooth"` starts and stops gently, `"even"` does not, `"zoom"` also slows down as it comes closer to `look_at` |
+| `fov`, `up`, `near`, `far` | angle across the image in degrees; which way is up; nearest and farthest distance that is seen |
+| `resolution`, `samples` | pixels of each panel, and rays per pixel along each axis |
+| `backend` | `"auto"` uses a [GPU](gpu.md) if there is one |
+
+Options of `make_movie` work too; `quality=25` makes smaller files. A path saved by the [viewer](viewer.md#flights) can
+replace the points: `ozy fly OUTPUT --path saved.json --panel density`.
+
+The scale bar holds at the distance of `look_at`: what is nearer looks larger. Close to the camera you see single cells.
+In a periodic box the camera sees one box, centred on the frame of the cells.
+
+A flight of 300 frames of 1280 x 720 pixels through 832,000 cells took 39 s on an M4 Max, with 4 rays per pixel.
+
 ## Options
 
 | `Panel` | |
@@ -61,6 +107,7 @@ continues from there. It does not notice that settings changed: use a new folder
 | `first`, `last`, `every`, `fps` | which frames, how fast |
 | `clock` | `"auto"`: redshift if the box expands, else time. `"redshift"`, `"time"` (age of the universe), `"none"` |
 | `start` | time that counts as zero: `(5, "Myr")` |
+| `quality` | CRF of the .mp4, 18 by default; higher numbers make smaller files |
 | `sinks`, `scale_bar`, `title`, `columns`, `size`, `dpi`, `processes` | |
 
 `.gif` works as well as `.mp4`. Frames without all the maps that the panels need are left out.

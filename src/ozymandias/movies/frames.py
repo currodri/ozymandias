@@ -396,6 +396,8 @@ class Snapshots:
     Everything a panel needs must be in that map.
     """
 
+    computed = True  # frames are worth keeping
+
     def __init__(self, outputs, view, config=None, fields=None, define=None):
         if isinstance(outputs, str | Path):
             outputs = Path(outputs).expanduser()
@@ -438,9 +440,8 @@ class Snapshots:
         return Frame(number, image, ds.meta, lambda: _seen(ds, image), self.definitions)
 
 
-def _seen(ds, image):
-    if ds.meta.ndim != 3:
-        return None
+def sinks_of(ds):
+    """Positions and masses of the sinks in code units, or None."""
     data, _ = ds.sinks()
     names = {n.lower(): v for n, v in data.items()}
     x = [names.get(a, names.get(f"position_{a}")) for a in "xyz"]
@@ -449,12 +450,20 @@ def _seen(ds, image):
         if data:
             warnings.warn("sinks not drawn: the file does not name x, y, z and msink", stacklevel=2)
         return None
-    x = np.stack([np.asarray(v, float) for v in x], axis=1) - np.asarray(image.center, float)
+    return np.stack([np.asarray(v, float) for v in x], axis=1), np.asarray(mass, float)
+
+
+def _seen(ds, image):
+    found = sinks_of(ds) if ds.meta.ndim == 3 else None
+    if found is None:
+        return None
+    x, mass = found
+    x = x - np.asarray(image.center, float)
     width = np.where(ds.meta.periodic, ds.meta.width, np.inf)
     x -= np.where(np.isfinite(width), width, 0) * np.rint(x / width)
     x = x @ np.asarray(image.basis).T
     near = np.abs(x[:, 2]) <= image.depth / 2 if image.depth else np.ones(len(x), bool)
-    return x[near, 0], x[near, 1], np.asarray(mass, float)[near]
+    return x[near, 0], x[near, 1], mass[near]
 
 
 class Saved:

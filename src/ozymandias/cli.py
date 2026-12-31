@@ -1,4 +1,4 @@
-"""Command line: ``ozy info``, ``view``, ``movie``, ``sample`` and ``convert-settings``."""
+"""Command line: ``ozy info``, ``view``, ``movie``, ``fly``, ``sample`` and ``convert-settings``."""
 
 import argparse
 import sys
@@ -48,6 +48,45 @@ def movie(args):
         return
     changes.setdefault("out", f"{path.resolve().name}_camera{maps.camera}.mp4")
     print("wrote", make_movie(maps, [Panel.parse(p) for p in args.panel], progress=_progress, **changes))
+
+
+def fly(args):
+    from . import load
+    from .movies import Panel, fly_through
+    from .movies.flight import place
+
+    if bool(args.path) == bool(args.start or args.end):
+        raise ValueError("give either --from and --to, or --path")
+    if not args.path and not (args.start and args.end):
+        raise ValueError("a flight needs both --from and --to")
+    ds = load(args.output, config=args.config, fields=args.fields)
+    cells = ds.cells()
+    options = dict(args.option or [])
+    if args.path:
+        from .viewer.look import load as saved
+
+        path = saved(args.path)[2]
+    else:
+        path = [place(cells, p) for p in (args.start, *(args.via or []), args.end)]
+        if args.look_at:
+            options["look_at"] = place(cells, args.look_at)
+    methods = {}
+    for text in args.method or []:
+        name, eq, method = text.rpartition("=")
+        if not eq and len(args.method) > 1:
+            raise ValueError("with several --method, write each as FIELD=METHOD")
+        methods[name.strip()] = method.strip()
+    if methods:
+        options["method"] = methods.get("", methods)
+    for name in ("weight", "absorption", "seconds", "fps", "fov", "pace", "backend", "frames", "samples"):
+        if getattr(args, name) is not None:
+            options[name] = getattr(args, name)
+    options["resolution"] = tuple(int(n) for n in args.size.split("x"))
+    out = args.out or f"{Path(args.output).resolve().name}_flight.mp4"
+    print(
+        "wrote",
+        fly_through(cells, path, [Panel.parse(p) for p in args.panel], out, progress=_progress, **options),
+    )
 
 
 def view(args):
@@ -165,6 +204,33 @@ def main(argv=None):
         help="NAME=VALUE for any other option, such as size=5, sinks=true, title=Name",
     )
     p.set_defaults(run_command=movie)
+    p = commands.add_parser("fly", help="make a movie of a flight through a 3D output")
+    p.add_argument("output")
+    where = "x,y,z in code units, 'x,y,z UNIT', or max:FIELD for the cell with the largest value"
+    p.add_argument("--from", dest="start", metavar="PLACE", help=where)
+    p.add_argument("--to", dest="end", metavar="PLACE")
+    p.add_argument("--via", action="append", metavar="PLACE", help="a place to pass on the way; repeatable")
+    p.add_argument("--look-at", metavar="PLACE", help="what to look at (default: ahead)")
+    p.add_argument("--path", help="use the path saved by the viewer in this .json file instead")
+    p.add_argument("--panel", action="append", required=True, help="as in 'ozy movie'; repeatable")
+    p.add_argument(
+        "--method", action="append", help="column, mean, max or light; or FIELD=METHOD, repeatable"
+    )
+    p.add_argument("--weight", help="weight of a mean")
+    p.add_argument("--absorption", help="inverse length, for light")
+    p.add_argument("--seconds", type=float, help="how long the flight takes (default 10)")
+    p.add_argument("--fps", type=float, help="frames per second (default 30)")
+    p.add_argument("--pace", choices=("smooth", "even", "zoom"))
+    p.add_argument("--fov", type=float, help="angle across the image in degrees (default 60)")
+    p.add_argument("--size", default="1280x720", help="pixels of each panel (default 1280x720)")
+    p.add_argument("--samples", type=int, help="rays per pixel along each axis (default 2)")
+    p.add_argument("--backend", help="auto (default), cpu or gpu")
+    p.add_argument("--fields", action="append", help="TOML file with field definitions")
+    p.add_argument("--config", help="TOML file with field overrides")
+    p.add_argument("--frames", help="folder in which to keep the images")
+    p.add_argument("-o", "--out", help=".mp4 or .gif file")
+    p.add_argument("--option", action="append", type=_option, help="NAME=VALUE for any other option")
+    p.set_defaults(run_command=fly)
     p = commands.add_parser("sample", help="write small outputs to learn with")
     p.add_argument("kind", nargs="+", choices=("tube", "vortex", "galaxy"), help="1D, 2D and 3D")
     p.add_argument("--folder", default=".", help="where to put them (default here)")

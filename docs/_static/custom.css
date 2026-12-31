@@ -94,3 +94,5 @@ div.oz-hero-text.container { max-width: 34rem; margin: 0; padding: 0; }
   div.oz-hero.container { align-items: flex-end; min-height: 36rem; padding: 2rem 1.4rem;
     background: linear-gradient(0deg, rgb(20 17 15 / 96%) 45%, rgb(20 17 15 / 10%) 100%), url("hero.jpg") 60% 0 / auto 60% no-repeat var(--oz-night); }
 }
+
+.bd-content video.oz-film { width: 100%; height: auto; border-radius: 0.6rem; background: var(--oz-night); }
