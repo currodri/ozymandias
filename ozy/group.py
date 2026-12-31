@@ -60,7 +60,7 @@ class Group(object):
     def _info(self):
         """Method to quickly print out object attributes."""
         attrdict = {}
-        for k,v in six.iteritems(self.__dict__):
+        for k,v in self.__dict__.items():
             if k in info_blacklist:
                 continue
             attrdict[k] = v

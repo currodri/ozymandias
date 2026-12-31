@@ -373,12 +373,13 @@ module maps
         ii_map(2) = int(dble(iy-grid%jmin)*yconv) + 1
     end subroutine get_pos_map
 
-    subroutine grid_projection(proj,cam,grid,nexp_factor)
+    subroutine grid_projection(proj,cam,bbox,grid,nexp_factor)
         use constants, only: halfsqrt2
         implicit none
     
         type(hydro_projection_handler), intent(inout) :: proj
         type(camera), intent(in)                :: cam
+        type(region), intent(in)                :: bbox
         type(level), dimension(100), intent(in)  :: grid
         real(dbl), intent(in), optional :: nexp_factor
 
@@ -426,16 +427,16 @@ module maps
             if (ksize .lt. 1.0d0) then
                 ksize = 0.5d0 * ksize
             end if
-            xconv = dble(proj%n_sample(1))/dble(grid(ilevel)%imax - grid(ilevel)%imin + 1)
-            yconv = dble(proj%n_sample(2))/dble(grid(ilevel)%jmax - grid(ilevel)%jmin + 1)
+            xconv = dble(proj%n_sample(1))/(bbox%xmax-bbox%xmin)
+            yconv = dble(proj%n_sample(2))/(bbox%ymax-bbox%ymin)
             if (ksize.lt.halfsqrt2) then
                 ! Loop over projected pixels in ilevel
                 do iy = grid(ilevel)%jmin, grid(ilevel)%jmax
-                    xpix(2) = int(dble(iy-grid(ilevel)%jmin)*yconv) + 1
+                    xpix(2) = floor(((dble(iy)-0.5D0)*dx-bbox%ymin)*yconv) + 1
                     if (xpix(2) .lt. 1) cycle
                     if (xpix(2) .gt. proj%n_sample(2)) cycle
                     do ix = grid(ilevel)%imin, grid(ilevel)%imax
-                        xpix(1) = int(dble(ix-grid(ilevel)%imin)*xconv) + 1
+                        xpix(1) = floor(((dble(ix)-0.5D0)*dx-bbox%xmin)*xconv) + 1
                         if (xpix(1) .lt. 1) cycle
                         if (xpix(1) .gt. proj%n_sample(1)) cycle
                         ! Get the index of cell in the map grid
@@ -463,11 +464,11 @@ module maps
                 call create_kfilter
                 ! Loop over projected pixels in ilevel
                 do iy = grid(ilevel)%jmin, grid(ilevel)%jmax
-                    xpix(2) = int(dble(iy-grid(ilevel)%jmin)*yconv) + 1
+                    xpix(2) = floor(((dble(iy)-0.5D0)*dx-bbox%ymin)*yconv) + 1
                     if (xpix(2) .lt. 1) cycle
                     if (xpix(2) .gt. proj%n_sample(2)) cycle
                     do ix = grid(ilevel)%imin, grid(ilevel)%imax
-                        xpix(1) = int(dble(ix-grid(ilevel)%imin)*xconv) + 1
+                        xpix(1) = floor(((dble(ix)-0.5D0)*dx-bbox%xmin)*xconv) + 1
                         if (xpix(1) .lt. 1) cycle
                         if (xpix(1) .gt. proj%n_sample(1)) cycle
                         ! Compute kernel limits
@@ -477,8 +478,8 @@ module maps
                         ixmax = int(xpix(1) + dx_i)
                         jymax = int(xpix(2) + dx_i)
                         ! print*,xpix,dx_i,ixmin,ixmax,jymin,jymax
-                        kxmin = 1 - min(0,ixmin)
-                        kymin = 1 - min(0,jymin)
+                        kxmin = max(1,2-ixmin)
+                        kymin = max(1,2-jymin)
 
                         ixmin = max(ixmin, 1); ixmax = min(ixmax, proj%n_sample(1))
                         jymin = max(jymin, 1); jymax = min(jymax, proj%n_sample(2))
@@ -542,16 +543,18 @@ module maps
 
     end subroutine grid_projection
 
-    subroutine point_projection(proj,cam,grid)
+    subroutine point_projection(proj,cam,bbox,grid)
         implicit none
 
         type(hydro_projection_handler), intent(inout) :: proj
         type(camera), intent(in)                :: cam
+        type(region), intent(in)                :: bbox
         type(level), dimension(100), intent(in)  :: grid
 
         integer :: ix, iy, ixh, iyh
         integer :: ilevel, ivar, ifilt, iweight
-        integer, dimension(1:2) :: xpix
+        real(dbl) :: dx,xconv,yconv
+        real(dbl) :: area ! of a cell, in pixels
 
         ! Initialise map
         allocate(proj%map(1:proj%nfilter,1:proj%nvars,1:proj%nwvars,1:proj%n_sample(1),1:proj%n_sample(2)))
@@ -559,19 +562,25 @@ module maps
         proj%map     = 0D0
         proj%weights = 0D0
 
+        xconv = dble(proj%n_sample(1))/(bbox%xmax-bbox%xmin)
+        yconv = dble(proj%n_sample(2))/(bbox%ymax-bbox%ymin)
         do ilevel=cam%lmin,cam%lmax
+            if (.not. grid(ilevel)%active) cycle
+            dx = 0.5D0**ilevel
+            area = (dx*xconv)*(dx*yconv)
             ! Loop over projected pixels in ilevel
             do ix = grid(ilevel)%imin, grid(ilevel)%imax
                 do iy = grid(ilevel)%jmin, grid(ilevel)%jmax
                     ! Get the index of cell in the map grid
-                    call get_pos_map(proj%n_sample,grid(ilevel),ix,iy,xpix)
-                    ixh = int(xpix(1)); iyh = int(xpix(2))
+                    ixh = floor(((dble(ix)-0.5D0)*dx-bbox%xmin)*xconv) + 1
+                    iyh = floor(((dble(iy)-0.5D0)*dx-bbox%ymin)*yconv) + 1
+                    if (ixh<1.or.ixh>proj%n_sample(1).or.iyh<1.or.iyh>proj%n_sample(2)) cycle
                     ! Project to map
                     do ifilt = 1, proj%nfilter
                         do iweight = 1, proj%nwvars
-                            proj%weights(ifilt,iweight,ixh,iyh) = proj%weights(ifilt,iweight,ixh,iyh) + grid(ilevel)%map(ifilt,iweight,ix,iy)
+                            proj%weights(ifilt,iweight,ixh,iyh) = proj%weights(ifilt,iweight,ixh,iyh) + grid(ilevel)%map(ifilt,iweight,ix,iy)*area
                             do ivar = 1, proj%nvars
-                                proj%map(ifilt,ivar,iweight,ixh,iyh) = proj%map(ifilt,ivar,iweight,ixh,iyh) + grid(ilevel)%cube(ifilt,ivar,iweight,ix,iy)
+                                proj%map(ifilt,ivar,iweight,ixh,iyh) = proj%map(ifilt,ivar,iweight,ixh,iyh) + grid(ilevel)%cube(ifilt,ivar,iweight,ix,iy)*area
                             end do
                         end do
                     end do
@@ -617,9 +626,9 @@ module maps
         nx_full = 2**cam%lmax
         ny_full = 2**cam%lmax
         imin = floor((bbox%xmin+bbox%centre%x)*dble(nx_full)) + 1
-        imax = floor((bbox%xmax+bbox%centre%x)*dble(nx_full))
+        imax = floor((bbox%xmax+bbox%centre%x)*dble(nx_full)) + 1
         jmin = floor((bbox%ymin+bbox%centre%y)*dble(ny_full)) + 1
-        jmax = floor((bbox%ymax+bbox%centre%y)*dble(ny_full))
+        jmax = floor((bbox%ymax+bbox%centre%y)*dble(ny_full)) + 1
         filtlooplmax: do ifilt=1,proj%nfilter
             xloop: do ix = imin,imax
                 xmin = ((ix-0.5)/2**cam%lmax)
@@ -643,10 +652,10 @@ module maps
         end do filtlooplmax
 
         do i=1,proj%n_sample(1)
-            ix = int(dble(i-1)/dble(proj%n_sample(1))*dble(imax-imin+1))+imin
+            ix = floor((bbox%xmin+(dble(i)-0.5D0)*(bbox%xmax-bbox%xmin)/dble(proj%n_sample(1)))*dble(nx_full))+1
             ix = min(ix,imax)
             do j=1,proj%n_sample(2)
-                iy = int(dble(j-1)/dble(proj%n_sample(2))*dble(jmax-jmin+1))+jmin
+                iy = floor((bbox%ymin+(dble(j)-0.5D0)*(bbox%ymax-bbox%ymin)/dble(proj%n_sample(2)))*dble(ny_full))+1
                 iy = min(iy,jmax)
                 filtloopmap: do ifilt=1,proj%nfilter
                     projvarloopmap: do ivar=1,proj%nvars
@@ -715,6 +724,8 @@ module maps
         cam_reg%name = 'cube'
         cam_reg%bulk_velocity = cam%region_velocity
         cam_reg%criteria_name = 'd_euclid'
+        ! From here on, bbox is the box of the map, with its centre (positions are taken from it)
+        bbox = cam_reg
 
         if (cam%nsubs>0 .and. verbose)write(*,*)'Excluding substructure: ',cam%nsubs
         call get_map_size(cam,proj%n_sample)
@@ -869,10 +880,10 @@ module maps
             do ilevel=1,amr%lmax
                 nx_full = 2**ilevel
                 ny_full = 2**ilevel
-                imin = floor((bbox%xmin+bbox%centre%x)*dble(nx_full))+1
-                imax = floor((bbox%xmax+bbox%centre%x)*dble(nx_full))+1
-                jmin = floor((bbox%ymin+bbox%centre%y)*dble(ny_full))+1
-                jmax = floor((bbox%ymax+bbox%centre%y)*dble(ny_full))+1
+                imin = floor(cam_reg%xmin*dble(nx_full))+1
+                imax = floor(cam_reg%xmax*dble(nx_full))+1
+                jmin = floor(cam_reg%ymin*dble(ny_full))+1
+                jmax = floor(cam_reg%ymax*dble(ny_full))+1
                 allocate(grid(ilevel)%cube(1:proj%nfilter,1:proj%nvars,1:proj%nwvars,imin:imax,jmin:jmax))
                 allocate(grid(ilevel)%map(1:proj%nfilter,1:proj%nwvars,imin:imax,jmin:jmax))
                 grid(ilevel)%cube(:,:,:,:,:) = 0D0
@@ -1119,9 +1130,9 @@ module maps
                                     ncells_sub = ncells_sub + merge(1,0,ok_cell.and..not.ok_sub)
                                 end if
                                 if (ok_cell) then
-                                    ix = floor((x(i,1)+bbox%centre%x)*dble(nx_full)) + 1
-                                    iy = floor((x(i,2)+bbox%centre%y)*dble(ny_full)) + 1
-                                    geo_weight = (min(x(i,3)+dx/2.,bbox%zmax)-max(x(i,3)-dx/2.,bbox%zmin))/dx
+                                    ix = floor(xtemp%x*dble(nx_full)) + 1
+                                    iy = floor(xtemp%y*dble(ny_full)) + 1
+                                    geo_weight = (min(xtemp%z+dx/2d0,cam_reg%zmax)-max(xtemp%z-dx/2d0,cam_reg%zmin))/dx
                                     geo_weight = min(1.0d0,max(geo_weight,0.0d0))
                                     if( ix>=grid(ilevel)%imin.and.&
                                         & iy>=grid(ilevel)%jmin.and.&
@@ -1273,15 +1284,15 @@ module maps
             ! Select the type of projection function needed
             select case (trim(type_projection))
             case ('gauss_deposition')
-                call grid_projection(proj,cam,grid,nexp_factor)
+                call grid_projection(proj,cam,cam_reg,grid,nexp_factor)
             case ('point_deposition')
-                call point_projection(proj,cam,grid)
+                call point_projection(proj,cam,cam_reg,grid)
             case ('upload_deposition')
                 call upload_projection(proj,cam,cam_reg,grid)
             case default
                 if (verbose) write(*,*)'Deposition type ',trim(type_projection),' not recognised'
                 if (verbose) write(*,*)'Falling back to default (upload_projection)'
-                call upload_projection(proj,cam,bbox,grid)
+                call upload_projection(proj,cam,cam_reg,grid)
             end select
         end subroutine project_cells
 
@@ -1356,10 +1367,10 @@ module maps
             do ilevel=1,amr%lmax
                 nx_full = 2**ilevel
                 ny_full = 2**ilevel
-                imin = floor((bbox%xmin+bbox%centre%x)*dble(nx_full))+1
-                imax = floor((bbox%xmax+bbox%centre%x)*dble(nx_full))+1
-                jmin = floor((bbox%ymin+bbox%centre%y)*dble(ny_full))+1
-                jmax = floor((bbox%ymax+bbox%centre%y)*dble(ny_full))+1
+                imin = floor(bbox_abs%xmin*dble(nx_full))+1
+                imax = floor(bbox_abs%xmax*dble(nx_full))+1
+                jmin = floor(bbox_abs%ymin*dble(ny_full))+1
+                jmax = floor(bbox_abs%ymax*dble(ny_full))+1
                 allocate(grid(ilevel)%cube(1:proj%nfilter,1:proj%nvars,1:proj%nwvars,imin:imax,jmin:jmax))
                 allocate(grid(ilevel)%map(1:proj%nfilter,1:proj%nwvars,imin:imax,jmin:jmax))
                 grid(ilevel)%cube(:,:,:,:,:) = 0D0
@@ -1650,9 +1661,9 @@ module maps
                                     ok_cell = ok_cell .and. ok_sub
                                 end if
                                 if (ok_cell) then
-                                    ix = floor((x(i,1)+bbox%centre%x)*dble(nx_full)) + 1
-                                    iy = floor((x(i,2)+bbox%centre%y)*dble(ny_full)) + 1
-                                    geo_weight = (min(x(i,3)+dx/2.,bbox%zmax)-max(x(i,3)-dx/2.,bbox%zmin))/dx
+                                    ix = floor(xtemp%x*dble(nx_full)) + 1
+                                    iy = floor(xtemp%y*dble(ny_full)) + 1
+                                    geo_weight = (min(xtemp%z+dx/2d0,bbox_abs%zmax)-max(xtemp%z-dx/2d0,bbox_abs%zmin))/dx
                                     geo_weight = min(1.0d0,max(geo_weight,0.0d0))
                                     if( ix>=grid(ilevel)%imin.and.&
                                         & iy>=grid(ilevel)%jmin.and.&
@@ -1803,9 +1814,9 @@ module maps
             ! Select the type of projection function needed
             select case (trim(type_projection))
             case ('gauss_deposition')
-                call grid_projection(proj,cam,grid,nexp_factor)
+                call grid_projection(proj,cam,bbox_abs,grid,nexp_factor)
             case ('point_deposition')
-                call point_projection(proj,cam,grid)
+                call point_projection(proj,cam,bbox_abs,grid)
             case ('upload_deposition')
                 call upload_projection(proj,cam,bbox_abs,grid)
             case default

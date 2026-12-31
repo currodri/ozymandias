@@ -6,7 +6,8 @@ from unyt import unyt_array,unyt_quantity
 from .utils import init_region,init_filter_hydro,\
                     get_code_units, get_plotting_def,\
                     check_need_gravity,check_need_rt,\
-                    check_need_neighbours,pdf_handler_to_stats
+                    check_need_neighbours,pdf_handler_to_stats,\
+                    get_part_vartype
 from .variables_settings import geometrical_variables,raw_gas_variables,\
                                 derived_gas_variables,gravity_variables,\
                                 raw_part_variables,derived_part_variables,\

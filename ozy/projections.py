@@ -13,6 +13,7 @@ from .variables_settings import geometrical_variables, raw_gas_variables,\
 import re
 from unyt import unyt_quantity,unyt_array
 import healpy as hp
+from scipy import signal
 from astropy.io import fits
 from astropy.wcs import WCS
 from .visualisation.vis_pkg import obs_instruments
@@ -1439,7 +1440,7 @@ def plot_comp_fe(faceon_fits,edgeon_fits,fields,logscale=True,scalebar=(3,'kpc')
                                     vmax=np.log10(plotting_def['vmax'+type_scale]),extent=ex,
                                     interpolation='nearest')
                     else:
-                        kernel = np.outer(signal.gaussian(100,1),signal.gaussian(100,1))
+                        kernel = np.outer(signal.windows.gaussian(100,1),signal.windows.gaussian(100,1))
                         density = np.log10(hdul['gas/density'].data.T)
                         v_sphere = hdul['gas/v_sphere_r'].data.T
                         outflow = np.copy(density)
