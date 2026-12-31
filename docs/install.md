@@ -2,11 +2,11 @@
 
 Python 3.11 or later on Linux or macOS. Nothing is compiled when installing.
 
-Version 3 is not on PyPI yet. Until then, install it from its branch, in an environment without the Fortran version:
+Version 3 is not on PyPI yet. Until then, install it from GitHub, in an environment without the Fortran version:
 
 ```bash
 python -m venv ozy && source ozy/bin/activate
-pip install "ozymandias-ramses @ git+https://github.com/currodri/ozymandias@v2"
+pip install "ozymandias-ramses @ git+https://github.com/currodri/ozymandias"
 ```
 
 :::{warning}
@@ -37,7 +37,7 @@ All cores are used by default; `NUMBA_NUM_THREADS=8` limits them, which is polit
 ## For developers
 
 ```bash
-git clone -b v2 https://github.com/currodri/ozymandias && cd ozymandias
+git clone https://github.com/currodri/ozymandias && cd ozymandias
 pip install -e ".[test,docs,dev]"
 pytest -n auto
 sphinx-build -W docs docs/_build/html

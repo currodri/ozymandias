@@ -29,7 +29,7 @@ jobs:
       - run: pip install -e ".[docs]"
       - run: sphinx-build -W --keep-going docs docs/_build/html
       - uses: actions/upload-pages-artifact@v3
-        if: github.event_name == 'push' && github.ref == 'refs/heads/v2'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         with:
           path: docs/_build/html
   package:
@@ -45,7 +45,7 @@ jobs:
       - run: pip install dist/*.whl
       - run: cd /tmp && ozy sample galaxy && ozy info galaxy/output_00001
   deploy:  # the documentation, only if everything else passed
-    if: github.event_name == 'push' && github.ref == 'refs/heads/v2'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     needs: [test, docs, package]
     runs-on: ubuntu-latest
     permissions:

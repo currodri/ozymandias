@@ -2,7 +2,7 @@
 
 ## 3.0.0 (not on PyPI yet)
 
-A new library in Python. It replaces the Fortran version, which stays on the `master` branch, and shares no code with it.
+A new library in Python. It replaces the Fortran version, which is kept as version 1.0 on the `v1.0` branch, and shares no code with it.
 See [From the Fortran version](docs/migration.md).
 
 - Reads RAMSES and mini-ramses in 1D, 2D and 3D, with regions, mixed precision and boundaries.

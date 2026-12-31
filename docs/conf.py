@@ -35,7 +35,7 @@ html_show_sourcelink = False
 html_context = {
     "github_user": "currodri",
     "github_repo": "ozymandias",
-    "github_version": "v2",
+    "github_version": "master",
     "doc_path": "docs",
     "default_mode": "auto",
 }
@@ -91,5 +91,5 @@ def linkcode_resolve(domain, info):
         line = inspect.getsourcelines(thing)[1]
     except (KeyError, AttributeError, TypeError, ValueError, OSError):
         return None
-    commit = os.environ.get("GITHUB_SHA", "v2")
+    commit = os.environ.get("GITHUB_SHA", "master")
     return f"https://github.com/currodri/ozymandias/blob/{commit}/{path.as_posix()}#L{line}"

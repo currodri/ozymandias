@@ -157,12 +157,12 @@ for a million rays through the same cells, on the GPU of a laptop.
 
 The first three on 16 cores of a server (AMD EPYC 9555) with files already in memory and code compiled; the last on an
 Apple M4 Max. Conditions and limits are in the
-[benchmarks](https://github.com/currodri/ozymandias/blob/v2/benchmarks/README.md).
+[benchmarks](https://github.com/currodri/ozymandias/blob/master/benchmarks/README.md).
 
 ## Try it
 
 ```bash
-pip install "ozymandias-ramses @ git+https://github.com/currodri/ozymandias@v2"
+pip install "ozymandias-ramses @ git+https://github.com/currodri/ozymandias"
 ozy sample galaxy                    # a small output to try things on
 ozy info galaxy/output_00001         # what does it contain?
 ```

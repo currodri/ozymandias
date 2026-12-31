@@ -1,6 +1,6 @@
 # From the Fortran version
 
-The Fortran library is on the `master` branch and is imported as `ozy`. Version 3 is imported as `ozymandias`, needs no
+The Fortran library is version 1.0, on the `v1.0` branch, and is imported as `ozy`. Version 3 is imported as `ozymandias`, needs no
 compiler, and shares no code with it. Install them in separate environments.
 
 ## What you need to do

@@ -6,11 +6,11 @@ finders, merger trees, movies and a 3D viewer.
 
 **[Documentation](https://currodri.github.io/ozymandias/)**
 
-Version 3 is not on PyPI yet. The Fortran version is on the `master` branch;
+Version 3 is not on PyPI yet. The Fortran version is version 1.0, on the `v1.0` branch;
 [this](https://currodri.github.io/ozymandias/migration.html) is what changed.
 
 ```bash
-pip install "ozymandias-ramses[movies,viewer] @ git+https://github.com/currodri/ozymandias@v2"
+pip install "ozymandias-ramses[movies,viewer] @ git+https://github.com/currodri/ozymandias"
 ozy sample galaxy                    # a small output to try things on
 ozy info galaxy/output_00001         # what does it contain?
 ozy view galaxy/output_00001         # fly through it
