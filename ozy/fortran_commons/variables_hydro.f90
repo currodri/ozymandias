@@ -25,7 +25,7 @@ module hydro_commons
     use coordinate_systems
     use geometrical_regions
     use io_ramses, only: amr_info, sim_info, rt_info, Tmin, cV, lambda_crGH08
-    use cooling_module, only: solve_cooling, solve_mu, solve_mu_e
+    use cooling_module, only: solve_cooling, solve_net_cooling, solve_mu, solve_mu_e
 
     type hydro_var
         character(128) :: name,type
@@ -35,6 +35,7 @@ module hydro_commons
 
     integer, save :: sil_small_fraction_id = -1
     integer, save :: sil_large_fraction_id = -1
+    integer, save :: hydrogen_fraction_id = -1
     real(dbl), parameter :: sil_over_silicon_mass_fraction = 0.163d0
 
     contains
@@ -1114,10 +1115,10 @@ module hydro_commons
 
         real(dbl) :: kinetic_energy
 
-        ! Kinetic energy, computed as 1/2*density*volume*magnitude(velocity)
+        ! Kinetic energy, computed as 1/2*density*volume*velocity**2
         ! NOTE: Not corrected!
         kinetic_energy = (0.5d0 * (var(0,hvar%ids(1)) * (dx*dx)) * dx) &
-                                 & * sqrt(var(0,hvar%ids(2))**2 + var(0,hvar%ids(3))**2 &
+                                 & * (var(0,hvar%ids(2))**2 + var(0,hvar%ids(3))**2 &
                                  & + var(0,hvar%ids(4))**2)
     end function kinetic_energy
 
@@ -1220,10 +1221,9 @@ module hydro_commons
             temperature = var(0,hvar%ids(2)) / var(0,hvar%ids(1)) * local_mu
         else
             ! Then we need to obtain the local mu from the cooling curves (i.e. non-RT runs)
-            T = var(0,hvar%ids(1)) / var(0,hvar%ids(2)) * my_sim%T2
-            ! TODO: This a fix only for some messed up CRMHD simulations!
-            if (T<15d0) T = 15d0
-            nH = var(0,hvar%ids(2)) * my_sim%nH
+            T = var(0,hvar%ids(2)) / var(0,hvar%ids(1)) * my_sim%T2
+            T = max(T, Tmin*my_sim%T2)
+            nH = var(0,hvar%ids(1)) * my_sim%nH
             call solve_mu(nH,T,local_mu)
             temperature = var(0,hvar%ids(2)) / var(0,hvar%ids(1)) * local_mu
         end if
@@ -1325,9 +1325,9 @@ module hydro_commons
             local_mu = getMu(var(0,hvar%ids(3)),var(0,hvar%ids(4)),var(0,hvar%ids(5)))
             T = var(0,hvar%ids(2)) / var(0,hvar%ids(1)) * local_mu
         else
-            T = var(0,hvar%ids(1)) / var(0,hvar%ids(2)) * my_sim%T2
-            if (T < 15d0) T = 15d0
-            nH = var(0,hvar%ids(2)) * my_sim%nH
+            T = var(0,hvar%ids(2)) / var(0,hvar%ids(1)) * my_sim%T2
+            T = max(T, Tmin*my_sim%T2)
+            nH = var(0,hvar%ids(1)) * my_sim%nH
             Z = var(0,hvar%ids(3)) / 2D-2
             call solve_mu(nH,T,local_mu)
             T = var(0,hvar%ids(2)) / var(0,hvar%ids(1)) * local_mu
@@ -1349,8 +1349,8 @@ module hydro_commons
         real(dbl),dimension(0:my_amr%twondim,1:my_sim%nvar),intent(in) :: var
         integer,dimension(0:my_amr%twondim),intent(in) :: son
         real(dbl),dimension(1:3,1:3),optional,intent(in) :: trans_matrix
-        real(dbl),dimension(0:my_amr%twondim,1:4),optional,intent(in) :: grav_var
-        real(dbl),dimension(0:my_amr%twondim,1:my_rt%nRTvar),optional,intent(in) :: rt_var
+        real(dbl),dimension(0:,:),optional,intent(in) :: grav_var
+        real(dbl),dimension(0:,:),optional,intent(in) :: rt_var
 
         real(dbl) :: pseudo_entropy
 
@@ -1389,8 +1389,8 @@ module hydro_commons
                 if (hvar%ids(i) > 0) dust_mass = dust_mass + corrected_dust_fraction(var(0,hvar%ids(i)),hvar%ids(i))
             end do
             gas_fraction = MAX(1d0 - metal_mass - dust_mass, tiny(1d0))
-            T = var(0,hvar%ids(1)) / var(0,hvar%ids(idx_thP)) * my_sim%T2
-            if (T < 15d0) T = 15d0
+            T = var(0,hvar%ids(idx_thP)) / var(0,hvar%ids(1)) * my_sim%T2
+            T = max(T, Tmin*my_sim%T2)
             nH = var(0,hvar%ids(1)) * gas_fraction * XH * my_sim%unit_d / mHydrogen
             call solve_mu(nH,T,local_mu)
             call solve_mu_e(nH,T,local_mu_e,gas_fraction)
@@ -1443,20 +1443,20 @@ module hydro_commons
 
         ! Magnitude of thermal pressure gradient
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (max(var(1,hvar%ids(2)), Tmin*var(1,hvar%ids(1))) - &
-                & max(var(2,hvar%ids(2)),Tmin*var(2,hvar%ids(1)))) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (max(var(2,hvar%ids(2)),Tmin*var(2,hvar%ids(1))) - &
+                & max(var(1,hvar%ids(2)), Tmin*var(1,hvar%ids(1)))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (max(var(3,hvar%ids(2)), Tmin*var(3,hvar%ids(1))) - &
-                & max(var(4,hvar%ids(2)),Tmin*var(4,hvar%ids(1)))) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (max(var(4,hvar%ids(2)),Tmin*var(4,hvar%ids(1))) - &
+                & max(var(3,hvar%ids(2)), Tmin*var(3,hvar%ids(1)))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (max(var(5,hvar%ids(2)), Tmin*var(5,hvar%ids(1))) - &
-                & max(var(6,hvar%ids(2)),Tmin*var(6,hvar%ids(1)))) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (max(var(6,hvar%ids(2)),Tmin*var(6,hvar%ids(1))) - &
+                & max(var(5,hvar%ids(2)), Tmin*var(5,hvar%ids(1)))) / (dxright + dxleft)
         grad_thermalpressure = magnitude(v)
     end function grad_thermalpressure
 
@@ -1483,20 +1483,20 @@ module hydro_commons
 
         ! Thermal pressure gradient in the radial direction
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (max(var(1,hvar%ids(2)), Tmin*var(1,hvar%ids(1))) - &
-                & max(var(2,hvar%ids(2)),Tmin*var(2,hvar%ids(1)))) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (max(var(2,hvar%ids(2)),Tmin*var(2,hvar%ids(1))) - &
+                & max(var(1,hvar%ids(2)), Tmin*var(1,hvar%ids(1)))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (max(var(3,hvar%ids(2)), Tmin*var(3,hvar%ids(1))) - &
-                & max(var(4,hvar%ids(2)),Tmin*var(4,hvar%ids(1)))) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (max(var(4,hvar%ids(2)),Tmin*var(4,hvar%ids(1))) - &
+                & max(var(3,hvar%ids(2)), Tmin*var(3,hvar%ids(1)))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (max(var(5,hvar%ids(2)), Tmin*var(5,hvar%ids(1))) - &
-                & max(var(6,hvar%ids(2)),Tmin*var(6,hvar%ids(1)))) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (max(var(6,hvar%ids(2)),Tmin*var(6,hvar%ids(1))) - &
+                & max(var(5,hvar%ids(2)), Tmin*var(5,hvar%ids(1)))) / (dxright + dxleft)
         call rotate_vector(v,trans_matrix)
         call spherical_basis_from_cartesian(x,temp_basis)
         grad_therprsphere = v.DOT.temp_basis%u(1)
@@ -1524,20 +1524,20 @@ module hydro_commons
 
         ! Thermal pressure gradient in the z direction
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (max(var(1,hvar%ids(2)), Tmin*var(1,hvar%ids(1))) - &
-                & max(var(2,hvar%ids(2)),Tmin*var(2,hvar%ids(1)))) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (max(var(2,hvar%ids(2)),Tmin*var(2,hvar%ids(1))) - &
+                & max(var(1,hvar%ids(2)), Tmin*var(1,hvar%ids(1)))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (max(var(3,hvar%ids(2)), Tmin*var(3,hvar%ids(1))) - &
-                & max(var(4,hvar%ids(2)),Tmin*var(4,hvar%ids(1)))) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (max(var(4,hvar%ids(2)),Tmin*var(4,hvar%ids(1))) - &
+                & max(var(3,hvar%ids(2)), Tmin*var(3,hvar%ids(1)))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (max(var(5,hvar%ids(2)), Tmin*var(5,hvar%ids(1))) - &
-                & max(var(6,hvar%ids(2)),Tmin*var(6,hvar%ids(1)))) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (max(var(6,hvar%ids(2)),Tmin*var(6,hvar%ids(1))) - &
+                & max(var(5,hvar%ids(2)), Tmin*var(5,hvar%ids(1)))) / (dxright + dxleft)
         call rotate_vector(v,trans_matrix)
         grad_therpz = v%z
     end function grad_therpz
@@ -1704,22 +1704,22 @@ module hydro_commons
             totP(i) = 0.5d0 * (B.DOT.B)
         end do
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (totP(1) - totP(2)) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (totP(2) - totP(1)) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (totP(3) - totP(4)) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (totP(4) - totP(3)) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (totP(5) - totP(6)) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (totP(6) - totP(5)) / (dxright + dxleft)
         call rotate_vector(v,trans_matrix)
 
         g = grav_var(0,2:4)
         call spherical_basis_from_cartesian(x,temp_basis)
-        grav_magpfrsphere = -(v.DOT.temp_basis%u(1)) / (var(0,hvar%ids(7)) * (B .DOT. temp_basis%u(1)))
+        grav_magpfrsphere = (v.DOT.temp_basis%u(1)) / (var(0,hvar%ids(7)) * (g .DOT. temp_basis%u(1)))
     end function grav_magpfrsphere
 
     function grav_magpfrspherepos(my_amr,my_sim,my_rt,hvar,reg,dx,x,var,son,trans_matrix,grav_var,rt_var)
@@ -1754,22 +1754,22 @@ module hydro_commons
             totP(i) = 0.5d0 * (B.DOT.B)
         end do
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (totP(1) - totP(2)) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (totP(2) - totP(1)) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (totP(3) - totP(4)) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (totP(4) - totP(3)) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (totP(5) - totP(6)) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (totP(6) - totP(5)) / (dxright + dxleft)
         call rotate_vector(v,trans_matrix)
 
         g = grav_var(0,2:4)
         call spherical_basis_from_cartesian(x,temp_basis)
-        grav_magpfrspherepos = -(v.DOT.temp_basis%u(1)) / (var(0,hvar%ids(7)) * (B .DOT. temp_basis%u(1)))
+        grav_magpfrspherepos = (v.DOT.temp_basis%u(1)) / (var(0,hvar%ids(7)) * (g .DOT. temp_basis%u(1)))
         if (grav_magpfrspherepos < 0) grav_magpfrspherepos = 0d0
     end function grav_magpfrspherepos
 
@@ -1805,22 +1805,22 @@ module hydro_commons
             totP(i) = 0.5d0 * (B.DOT.B)
         end do
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (totP(1) - totP(2)) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (totP(2) - totP(1)) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (totP(3) - totP(4)) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (totP(4) - totP(3)) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (totP(5) - totP(6)) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (totP(6) - totP(5)) / (dxright + dxleft)
         call rotate_vector(v,trans_matrix)
 
         g = grav_var(0,2:4)
         call spherical_basis_from_cartesian(x,temp_basis)
-        grav_magpfrsphereneg = -(v.DOT.temp_basis%u(1)) / (var(0,hvar%ids(7)) * (B .DOT. temp_basis%u(1)))
+        grav_magpfrsphereneg = (v.DOT.temp_basis%u(1)) / (var(0,hvar%ids(7)) * (g .DOT. temp_basis%u(1)))
         if (grav_magpfrsphereneg > 0) grav_magpfrsphereneg = 0d0
     end function grav_magpfrsphereneg
 
@@ -1957,17 +1957,17 @@ module hydro_commons
 
         ! Magnitude of CR pressure gradient
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (var(1,hvar%ids(1)) - var(2,hvar%ids(1))) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (var(2,hvar%ids(1)) - var(1,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (var(3,hvar%ids(1)) - var(4,hvar%ids(1))) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (var(4,hvar%ids(1)) - var(3,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (var(5,hvar%ids(1)) - var(6,hvar%ids(1))) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (var(6,hvar%ids(1)) - var(5,hvar%ids(1))) / (dxright + dxleft)
         grad_crp = magnitude(v)
     end function grad_crp
 
@@ -1992,17 +1992,17 @@ module hydro_commons
 
         ! Magnitude of CR pressure gradient
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (var(1,hvar%ids(1)) - var(2,hvar%ids(1))) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (var(2,hvar%ids(1)) - var(1,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (var(3,hvar%ids(1)) - var(4,hvar%ids(1))) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (var(4,hvar%ids(1)) - var(3,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (var(5,hvar%ids(1)) - var(6,hvar%ids(1))) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (var(6,hvar%ids(1)) - var(5,hvar%ids(1))) / (dxright + dxleft)
         call rotate_vector(v,trans_matrix)
         grad_crpx = v%x
     end function grad_crpx
@@ -2028,17 +2028,17 @@ module hydro_commons
 
         ! Magnitude of CR pressure gradient
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (var(1,hvar%ids(1)) - var(2,hvar%ids(1))) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (var(2,hvar%ids(1)) - var(1,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (var(3,hvar%ids(1)) - var(4,hvar%ids(1))) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (var(4,hvar%ids(1)) - var(3,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (var(5,hvar%ids(1)) - var(6,hvar%ids(1))) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (var(6,hvar%ids(1)) - var(5,hvar%ids(1))) / (dxright + dxleft)
         call rotate_vector(v,trans_matrix)
         grad_crpy = v%y
     end function grad_crpy
@@ -2064,17 +2064,17 @@ module hydro_commons
 
         ! Magnitude of CR pressure gradient
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (var(1,hvar%ids(1)) - var(2,hvar%ids(1))) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (var(2,hvar%ids(1)) - var(1,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (var(3,hvar%ids(1)) - var(4,hvar%ids(1))) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (var(4,hvar%ids(1)) - var(3,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (var(5,hvar%ids(1)) - var(6,hvar%ids(1))) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (var(6,hvar%ids(1)) - var(5,hvar%ids(1))) / (dxright + dxleft)
         call rotate_vector(v,trans_matrix)
         grad_crpz = v%z
     end function grad_crpz
@@ -2101,17 +2101,17 @@ module hydro_commons
 
         ! CR pressure gradient in the radial direction
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (var(1,hvar%ids(1)) - var(2,hvar%ids(1))) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (var(2,hvar%ids(1)) - var(1,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (var(3,hvar%ids(1)) - var(4,hvar%ids(1))) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (var(4,hvar%ids(1)) - var(3,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (var(5,hvar%ids(1)) - var(6,hvar%ids(1))) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (var(6,hvar%ids(1)) - var(5,hvar%ids(1))) / (dxright + dxleft)
         call rotate_vector(v,trans_matrix)
         call spherical_basis_from_cartesian(x,temp_basis)
         grad_crprsphere = (v.DOT.temp_basis%u(1))
@@ -2140,17 +2140,17 @@ module hydro_commons
         ! CR pressure gradient scale in the radial direction
         ! This is defined as Pcr/grad(Pcr)
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (var(1,hvar%ids(1)) - var(2,hvar%ids(1))) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (var(2,hvar%ids(1)) - var(1,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (var(3,hvar%ids(1)) - var(4,hvar%ids(1))) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (var(4,hvar%ids(1)) - var(3,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (var(5,hvar%ids(1)) - var(6,hvar%ids(1))) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (var(6,hvar%ids(1)) - var(5,hvar%ids(1))) / (dxright + dxleft)
         call rotate_vector(v,trans_matrix)
         call spherical_basis_from_cartesian(x,temp_basis)
         gradscale_crprsphere = abs(var(0,hvar%ids(1))/(v.DOT.temp_basis%u(1)))
@@ -2179,17 +2179,17 @@ module hydro_commons
         ! CR pressure gradient scale
         ! This is defined as Pcr/grad(Pcr)
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (var(1,hvar%ids(1)) - var(2,hvar%ids(1))) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (var(2,hvar%ids(1)) - var(1,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (var(3,hvar%ids(1)) - var(4,hvar%ids(1))) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (var(4,hvar%ids(1)) - var(3,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (var(5,hvar%ids(1)) - var(6,hvar%ids(1))) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (var(6,hvar%ids(1)) - var(5,hvar%ids(1))) / (dxright + dxleft)
         call rotate_vector(v,trans_matrix)
         call spherical_basis_from_cartesian(x,temp_basis)
         gradscale_crp = abs(var(0,hvar%ids(1))/(magnitude(v)))
@@ -2220,17 +2220,17 @@ module hydro_commons
         ! CR pressure gradient scale
         ! This is defined as Pcr/grad(Pcr)
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (var(1,hvar%ids(1)) - var(2,hvar%ids(1))) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (var(2,hvar%ids(1)) - var(1,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (var(3,hvar%ids(1)) - var(4,hvar%ids(1))) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (var(4,hvar%ids(1)) - var(3,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (var(5,hvar%ids(1)) - var(6,hvar%ids(1))) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (var(6,hvar%ids(1)) - var(5,hvar%ids(1))) / (dxright + dxleft)
         call rotate_vector(v,trans_matrix)
         call spherical_basis_from_cartesian(x,temp_basis)
         diffusion_speed = my_sim%Dcr / abs(var(0,hvar%ids(1))/magnitude(v))
@@ -2263,17 +2263,17 @@ module hydro_commons
         vA = magnitude(B) / sqrt(var(0,hvar%ids(8)))
 
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (var(1,hvar%ids(7)) - var(2,hvar%ids(7))) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (var(2,hvar%ids(7)) - var(1,hvar%ids(7))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (var(3,hvar%ids(7)) - var(4,hvar%ids(7))) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (var(4,hvar%ids(7)) - var(3,hvar%ids(7))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (var(5,hvar%ids(7)) - var(6,hvar%ids(7))) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (var(6,hvar%ids(7)) - var(5,hvar%ids(7))) / (dxright + dxleft)
         B = B / magnitude(B)
         vdiff = my_sim%Dcr / abs(var(0,hvar%ids(7))/(abs(v.DOT.B)))
         alfvendiff_ratio = (5d0/3d0) * vA / (vdiff + (5d0/3d0) * vA)
@@ -2305,17 +2305,17 @@ module hydro_commons
         vA = B / sqrt(var(0,hvar%ids(8)))
 
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (var(1,hvar%ids(7)) - var(2,hvar%ids(7))) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (var(2,hvar%ids(7)) - var(1,hvar%ids(7))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (var(3,hvar%ids(7)) - var(4,hvar%ids(7))) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (var(4,hvar%ids(7)) - var(3,hvar%ids(7))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (var(5,hvar%ids(7)) - var(6,hvar%ids(7))) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (var(6,hvar%ids(7)) - var(5,hvar%ids(7))) / (dxright + dxleft)
         streaming_heating = abs(vA .DOT. v)
     end function streaming_heating
 
@@ -2338,11 +2338,11 @@ module hydro_commons
         real(dbl) :: T,nH,Z,lambda,lambda_prime
 
         T = var(0,hvar%ids(1)) / var(0,hvar%ids(2)) * my_sim%T2
-        ! TODO: This a fix only for some messed up CRMHD simulations!
-        if (T<15d0) T = 15d0
+        ! Tmin is 15 K for runs with cosmic rays, whose coldest cells are spurious
+        T = max(T, Tmin*my_sim%T2)
         nH = var(0,hvar%ids(2)) * my_sim%nH
         Z  = var(0,hvar%ids(3)) / 2D-2
-        call solve_cooling(nH,T,Z,lambda,lambda_prime)
+        call solve_net_cooling(nH,T,Z,lambda,lambda_prime)
         net_cooling = ((lambda * nH) * nH) * ((my_sim%unit_t**3)/(my_sim%unit_d*(my_sim%unit_l**2)))
     end function net_cooling
 
@@ -2373,22 +2373,22 @@ module hydro_commons
         vA = B / sqrt(var(0,hvar%ids(8)))
 
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (var(1,hvar%ids(7)) - var(2,hvar%ids(7))) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (var(2,hvar%ids(7)) - var(1,hvar%ids(7))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (var(3,hvar%ids(7)) - var(4,hvar%ids(7))) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (var(4,hvar%ids(7)) - var(3,hvar%ids(7))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (var(5,hvar%ids(7)) - var(6,hvar%ids(7))) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (var(6,hvar%ids(7)) - var(5,hvar%ids(7))) / (dxright + dxleft)
         lambda_st = abs(vA .DOT. v)
 
         T = var(0,hvar%ids(9)) / var(0,hvar%ids(8)) * my_sim%T2
-        ! TODO: This a fix only for some messed up CRMHD simulations!
-        if (T<15d0) T = 15d0
+        ! Tmin is 15 K for runs with cosmic rays, whose coldest cells are spurious
+        T = max(T, Tmin*my_sim%T2)
         nH = var(0,hvar%ids(8)) * my_sim%nH
         Z  = var(0,hvar%ids(10)) / 2D-2
         call solve_cooling(nH,T,Z,lambda,lambda_prime)
@@ -2424,17 +2424,17 @@ module hydro_commons
             vA = B / sqrt(var(0,hvar%ids(8)))
 
             dxright = dx; dxleft = dx
-            if (son(1) .eq. 0) dxright = dxright * 1.5D0
-            if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-            v%x = (var(1,hvar%ids(7)) - var(2,hvar%ids(7))) / (dxright + dxleft)
+            if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+            if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+            v%x = (var(2,hvar%ids(7)) - var(1,hvar%ids(7))) / (dxright + dxleft)
             dxright = dx; dxleft = dx
-            if (son(3) .eq. 0) dxright = dxright * 1.5D0
-            if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-            v%y = (var(3,hvar%ids(7)) - var(4,hvar%ids(7))) / (dxright + dxleft)
+            if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+            if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+            v%y = (var(4,hvar%ids(7)) - var(3,hvar%ids(7))) / (dxright + dxleft)
             dxright = dx; dxleft = dx
-            if (son(5) .eq. 0) dxright = dxright * 1.5D0
-            if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-            v%z = (var(5,hvar%ids(7)) - var(6,hvar%ids(7))) / (dxright + dxleft)
+            if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+            if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+            v%z = (var(6,hvar%ids(7)) - var(5,hvar%ids(7))) / (dxright + dxleft)
             lambda_st = abs(vA .DOT. v)
         else
             lambda_st = 0D0
@@ -2454,22 +2454,22 @@ module hydro_commons
         end if
 
         T = var(0,hvar%ids(9)) / var(0,hvar%ids(8)) * my_sim%T2
-        ! TODO: This a fix only for some messed up CRMHD simulations!
-        if (T<15d0) T = 15d0
+        ! Tmin is 15 K for runs with cosmic rays, whose coldest cells are spurious
+        T = max(T, Tmin*my_sim%T2)
         nH = var(0,hvar%ids(8)) * my_sim%nH
         Z  = var(0,hvar%ids(10)) / 2D-2
-        call solve_cooling(nH,T,Z,lambda,lambda_prime)
+        call solve_net_cooling(nH,T,Z,lambda,lambda_prime)
         lambda = ((lambda * nH) * nH) * ((my_sim%unit_t**3)/(my_sim%unit_d*(my_sim%unit_l**2)))
 
         ! Thermal energy, computed as thermal_pressure*volume/(gamma - 1)
-        ! TODO: This a fix only for some messed up CRMHD simulations!
-        if (T<15) then
-            total_coolingtime = (Tmin * var(0,hvar%ids(8))) / (gamma_gas - 1d0)
-        else
-            total_coolingtime = var(0,hvar%ids(9)) / (gamma_gas - 1d0)
-        end if
+        total_coolingtime = max(var(0,hvar%ids(9)), Tmin * var(0,hvar%ids(8))) / (gamma_gas - 1d0)
 
-        total_coolingtime = total_coolingtime / (lambda - lambda_st - lambda_cr)
+        if (lambda - lambda_st - lambda_cr <= 0d0) then
+            ! Gas that is heated does not cool: longer than the age of the Universe
+            total_coolingtime = 4.34d18 / my_sim%unit_t
+        else
+            total_coolingtime = total_coolingtime / (lambda - lambda_st - lambda_cr)
+        end if
     end function total_coolingtime
 
     function grav_frsphere(my_amr,my_sim,my_rt,hvar,reg,dx,x,var,son,trans_matrix,grav_var,rt_var)
@@ -2513,7 +2513,7 @@ module hydro_commons
 
         real(dbl) :: escape_velocity
 
-        escape_velocity = sqrt(2d0*grav_var(0,1))
+        escape_velocity = sqrt(max(-2d0*grav_var(0,1),0d0))
     end function escape_velocity
 
     function grav_crpf(my_amr,my_sim,my_rt,hvar,reg,dx,x,var,son,trans_matrix,grav_var,rt_var)
@@ -2537,17 +2537,17 @@ module hydro_commons
 
         ! Ratio of CR pressure gradient and gravitational acceleration
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (var(1,hvar%ids(1)) - var(2,hvar%ids(1))) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (var(2,hvar%ids(1)) - var(1,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (var(3,hvar%ids(1)) - var(4,hvar%ids(1))) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (var(4,hvar%ids(1)) - var(3,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (var(5,hvar%ids(1)) - var(6,hvar%ids(1))) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (var(6,hvar%ids(1)) - var(5,hvar%ids(1))) / (dxright + dxleft)
         
         g = grav_var(0,2:4)
         grav_crpf = magnitude(v) / (var(0,hvar%ids(2)) * magnitude(g))
@@ -2574,17 +2574,17 @@ module hydro_commons
 
         ! Ratio of CR pressure gradient and gravitational acceleration
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (var(1,hvar%ids(1)) - var(2,hvar%ids(1))) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (var(2,hvar%ids(1)) - var(1,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (var(3,hvar%ids(1)) - var(4,hvar%ids(1))) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (var(4,hvar%ids(1)) - var(3,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (var(5,hvar%ids(1)) - var(6,hvar%ids(1))) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (var(6,hvar%ids(1)) - var(5,hvar%ids(1))) / (dxright + dxleft)
         call rotate_vector(v,trans_matrix)
         g = grav_var(0,2:4)
         grav_crpfz = -v%z / (var(0,hvar%ids(2)) * magnitude(g))
@@ -2612,17 +2612,17 @@ module hydro_commons
         ! Ratio of thermal pressure gradient and gravitational acceleration
         ! in the z direction
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (var(1,hvar%ids(1)) - var(2,hvar%ids(1))) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (var(2,hvar%ids(1)) - var(1,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (var(3,hvar%ids(1)) - var(4,hvar%ids(1))) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (var(4,hvar%ids(1)) - var(3,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (var(5,hvar%ids(1)) - var(6,hvar%ids(1))) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (var(6,hvar%ids(1)) - var(5,hvar%ids(1))) / (dxright + dxleft)
         call rotate_vector(v,trans_matrix)
         g = grav_var(0,2:4)
         grav_therpfz = -v%z / (var(0,hvar%ids(2)) * magnitude(g))
@@ -2651,21 +2651,21 @@ module hydro_commons
         ! Ratio of thermal pressure gradient and gravitational acceleration
         ! in the z direction
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (var(1,hvar%ids(1)) - var(2,hvar%ids(1))) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (var(2,hvar%ids(1)) - var(1,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (var(3,hvar%ids(1)) - var(4,hvar%ids(1))) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (var(4,hvar%ids(1)) - var(3,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (var(5,hvar%ids(1)) - var(6,hvar%ids(1))) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (var(6,hvar%ids(1)) - var(5,hvar%ids(1))) / (dxright + dxleft)
         call rotate_vector(v,trans_matrix)
         g = grav_var(0,2:4)
         call spherical_basis_from_cartesian(x,temp_basis)
-        grav_therpfrsphere = -(v .DOT. temp_basis%u(1)) / (var(0,hvar%ids(2)) * (g.DOT.temp_basis%u(1)))
+        grav_therpfrsphere = (v.DOT.temp_basis%u(1)) / (var(0,hvar%ids(2)) * (g.DOT.temp_basis%u(1)))
     end function grav_therpfrsphere
 
     function grav_therpfrspherepos(my_amr,my_sim,my_rt,hvar,reg,dx,x,var,son,trans_matrix,grav_var,rt_var)
@@ -2691,21 +2691,21 @@ module hydro_commons
         ! Ratio of thermal pressure gradient and gravitational acceleration
         ! in the z direction
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (var(1,hvar%ids(1)) - var(2,hvar%ids(1))) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (var(2,hvar%ids(1)) - var(1,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (var(3,hvar%ids(1)) - var(4,hvar%ids(1))) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (var(4,hvar%ids(1)) - var(3,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (var(5,hvar%ids(1)) - var(6,hvar%ids(1))) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (var(6,hvar%ids(1)) - var(5,hvar%ids(1))) / (dxright + dxleft)
         call rotate_vector(v,trans_matrix)
         g = grav_var(0,2:4)
         call spherical_basis_from_cartesian(x,temp_basis)
-        grav_therpfrspherepos = -(v .DOT. temp_basis%u(1)) / (var(0,hvar%ids(2)) * (g.DOT.temp_basis%u(1)))
+        grav_therpfrspherepos = (v.DOT.temp_basis%u(1)) / (var(0,hvar%ids(2)) * (g.DOT.temp_basis%u(1)))
         if (grav_therpfrspherepos < 0d0) grav_therpfrspherepos = 0d0
     end function grav_therpfrspherepos
 
@@ -2733,21 +2733,21 @@ module hydro_commons
         ! in the spherical r direction
         ! ONLY NEGATIVE
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (var(1,hvar%ids(1)) - var(2,hvar%ids(1))) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (var(2,hvar%ids(1)) - var(1,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (var(3,hvar%ids(1)) - var(4,hvar%ids(1))) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (var(4,hvar%ids(1)) - var(3,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (var(5,hvar%ids(1)) - var(6,hvar%ids(1))) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (var(6,hvar%ids(1)) - var(5,hvar%ids(1))) / (dxright + dxleft)
         call rotate_vector(v,trans_matrix)
         g = grav_var(0,2:4)
         call spherical_basis_from_cartesian(x,temp_basis)
-        grav_therpfrsphereneg = -(v .DOT. temp_basis%u(1)) / (var(0,hvar%ids(2)) * (g.DOT.temp_basis%u(1)))
+        grav_therpfrsphereneg = (v.DOT.temp_basis%u(1)) / (var(0,hvar%ids(2)) * (g.DOT.temp_basis%u(1)))
         if (grav_therpfrsphereneg > 0d0) then
             grav_therpfrsphereneg = 0d0
         else
@@ -2778,21 +2778,21 @@ module hydro_commons
         ! Ratio of CR pressure gradient and gravitational acceleration
         ! in the z direction
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (var(1,hvar%ids(1)) - var(2,hvar%ids(1))) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (var(2,hvar%ids(1)) - var(1,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (var(3,hvar%ids(1)) - var(4,hvar%ids(1))) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (var(4,hvar%ids(1)) - var(3,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (var(5,hvar%ids(1)) - var(6,hvar%ids(1))) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (var(6,hvar%ids(1)) - var(5,hvar%ids(1))) / (dxright + dxleft)
         call rotate_vector(v,trans_matrix)
         g = grav_var(0,2:4)
         call spherical_basis_from_cartesian(x,temp_basis)
-        grav_crpfrsphere = -(v .DOT. temp_basis%u(1)) / (var(0,hvar%ids(2)) * (g.DOT.temp_basis%u(1)))
+        grav_crpfrsphere = (v.DOT.temp_basis%u(1)) / (var(0,hvar%ids(2)) * (g.DOT.temp_basis%u(1)))
     end function grav_crpfrsphere
 
     function grav_crpfrspherepos(my_amr,my_sim,my_rt,hvar,reg,dx,x,var,son,trans_matrix,grav_var,rt_var)
@@ -2819,21 +2819,21 @@ module hydro_commons
         ! in the z direction
         ! ONLY POSITIVE
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (var(1,hvar%ids(1)) - var(2,hvar%ids(1))) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (var(2,hvar%ids(1)) - var(1,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (var(3,hvar%ids(1)) - var(4,hvar%ids(1))) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (var(4,hvar%ids(1)) - var(3,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (var(5,hvar%ids(1)) - var(6,hvar%ids(1))) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (var(6,hvar%ids(1)) - var(5,hvar%ids(1))) / (dxright + dxleft)
         call rotate_vector(v,trans_matrix)
         g = grav_var(0,2:4)
         call spherical_basis_from_cartesian(x,temp_basis)
-        grav_crpfrspherepos = -(v .DOT. temp_basis%u(1)) / (var(0,hvar%ids(2)) * (g.DOT.temp_basis%u(1)))
+        grav_crpfrspherepos = (v.DOT.temp_basis%u(1)) / (var(0,hvar%ids(2)) * (g.DOT.temp_basis%u(1)))
         if (grav_crpfrspherepos < 0d0) grav_crpfrspherepos = 0d0
     end function grav_crpfrspherepos
 
@@ -2861,21 +2861,21 @@ module hydro_commons
         ! in the spherical r direction
         ! ONLY NEGATIVE
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (var(1,hvar%ids(1)) - var(2,hvar%ids(1))) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (var(2,hvar%ids(1)) - var(1,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (var(3,hvar%ids(1)) - var(4,hvar%ids(1))) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (var(4,hvar%ids(1)) - var(3,hvar%ids(1))) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (var(5,hvar%ids(1)) - var(6,hvar%ids(1))) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (var(6,hvar%ids(1)) - var(5,hvar%ids(1))) / (dxright + dxleft)
         call rotate_vector(v,trans_matrix)
         g = grav_var(0,2:4)
         call spherical_basis_from_cartesian(x,temp_basis)
-        grav_crpfrsphereneg = -(v .DOT. temp_basis%u(1)) / (var(0,hvar%ids(2)) * (g.DOT.temp_basis%u(1)))
+        grav_crpfrsphereneg = (v.DOT.temp_basis%u(1)) / (var(0,hvar%ids(2)) * (g.DOT.temp_basis%u(1)))
         if (grav_crpfrsphereneg > 0d0) then
             grav_crpfrsphereneg = 0d0
         else
@@ -2920,21 +2920,21 @@ module hydro_commons
         ! Ratio of CR pressure gradient and gravitational acceleration
         ! in the z direction
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (totP(1) - totP(2)) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (totP(2) - totP(1)) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (totP(3) - totP(4)) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (totP(4) - totP(3)) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (totP(5) - totP(6)) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (totP(6) - totP(5)) / (dxright + dxleft)
         call rotate_vector(v,trans_matrix)
         g = grav_var(0,2:4)
         call spherical_basis_from_cartesian(x,temp_basis)
-        grav_totpfrsphere = -(v .DOT. temp_basis%u(1)) / (var(0,hvar%ids(8)) * (g.DOT.temp_basis%u(1)))
+        grav_totpfrsphere = (v.DOT.temp_basis%u(1)) / (var(0,hvar%ids(8)) * (g.DOT.temp_basis%u(1)))
     end function grav_totpfrsphere
 
     function grav_totpfrspherepos(my_amr,my_sim,my_rt,hvar,reg,dx,x,var,son,trans_matrix,grav_var,rt_var)
@@ -2974,21 +2974,21 @@ module hydro_commons
         ! Ratio of CR pressure gradient and gravitational acceleration
         ! in the z direction
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (totP(1) - totP(2)) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (totP(2) - totP(1)) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (totP(3) - totP(4)) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (totP(4) - totP(3)) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (totP(5) - totP(6)) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (totP(6) - totP(5)) / (dxright + dxleft)
         call rotate_vector(v,trans_matrix)
         g = grav_var(0,2:4)
         call spherical_basis_from_cartesian(x,temp_basis)
-        grav_totpfrspherepos = -(v .DOT. temp_basis%u(1)) / (var(0,hvar%ids(8)) * (g.DOT.temp_basis%u(1)))
+        grav_totpfrspherepos = (v.DOT.temp_basis%u(1)) / (var(0,hvar%ids(8)) * (g.DOT.temp_basis%u(1)))
         if (grav_totpfrspherepos < 0d0) grav_totpfrspherepos = 0d0
     end function grav_totpfrspherepos
 
@@ -3029,21 +3029,21 @@ module hydro_commons
         ! Ratio of CR pressure gradient and gravitational acceleration
         ! in the z direction
         dxright = dx; dxleft = dx
-        if (son(1) .eq. 0) dxright = dxright * 1.5D0
-        if (son(2) .eq. 0) dxleft = dxleft * 1.5D0
-        v%x = (totP(1) - totP(2)) / (dxright + dxleft)
+        if (son(1) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(2) .eq. -1) dxright = dxleft * 1.5D0
+        v%x = (totP(2) - totP(1)) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(3) .eq. 0) dxright = dxright * 1.5D0
-        if (son(4) .eq. 0) dxleft = dxleft * 1.5D0
-        v%y = (totP(3) - totP(4)) / (dxright + dxleft)
+        if (son(3) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(4) .eq. -1) dxright = dxleft * 1.5D0
+        v%y = (totP(4) - totP(3)) / (dxright + dxleft)
         dxright = dx; dxleft = dx
-        if (son(5) .eq. 0) dxright = dxright * 1.5D0
-        if (son(6) .eq. 0) dxleft = dxleft * 1.5D0
-        v%z = (totP(5) - totP(6)) / (dxright + dxleft)
+        if (son(5) .eq. -1) dxleft = dxright * 1.5D0
+        if (son(6) .eq. -1) dxright = dxleft * 1.5D0
+        v%z = (totP(6) - totP(5)) / (dxright + dxleft)
         call rotate_vector(v,trans_matrix)
         g = grav_var(0,2:4)
         call spherical_basis_from_cartesian(x,temp_basis)
-        grav_totpfrsphereneg = -(v .DOT. temp_basis%u(1)) / (var(0,hvar%ids(8)) * (g.DOT.temp_basis%u(1)))
+        grav_totpfrsphereneg = (v.DOT.temp_basis%u(1)) / (var(0,hvar%ids(8)) * (g.DOT.temp_basis%u(1)))
         if (grav_totpfrsphereneg > 0d0) then
             grav_totpfrsphereneg = 0d0
         else
@@ -3179,7 +3179,12 @@ module hydro_commons
             if (hvar%ids(i) > 0) dust_mass = dust_mass + corrected_dust_fraction(var(0,hvar%ids(i)),hvar%ids(i))
         end do
 
-        hydrogen_density = var(0,hvar%ids(1)) * (1d0 - metal_mass - dust_mass)
+        if (hydrogen_fraction_id > 0) then
+            hydrogen_density = var(0,hvar%ids(1)) * var(0,hydrogen_fraction_id)
+        else
+            ! (1 - metals - dust) is hydrogen and helium
+            hydrogen_density = var(0,hvar%ids(1)) * (1d0 - metal_mass - dust_mass) * XH
+        end if
     end function hydrogen_density
 
     function hydrogen_mass(my_amr,my_sim,my_rt,hvar,reg,dx,x,var,son,trans_matrix,grav_var,rt_var)
@@ -3198,22 +3203,8 @@ module hydro_commons
         real(dbl),dimension(0:,:),optional,intent(in) :: rt_var
 
         real(dbl) :: hydrogen_mass
-        real(dbl) :: metal_mass,dust_mass
-        integer :: i
 
-        ! 1. Add up the metal mass
-        metal_mass = 0d0
-        do i = 2, 10
-            metal_mass = metal_mass + var(0,hvar%ids(i))
-        end do
-
-        ! 2. Add up the dust mass
-        dust_mass = 0d0
-        do i = 11, 16
-            dust_mass = dust_mass + var(0,hvar%ids(i))
-        end do
-
-        hydrogen_mass = (var(0,hvar%ids(1)) * (1d0 - metal_mass - dust_mass)) * dx**3d0
+        hydrogen_mass = hydrogen_density(my_amr,my_sim,my_rt,hvar,reg,dx,x,var,son) * dx**3d0
     end function hydrogen_mass
 
     function HI_density(my_amr,my_sim,my_rt,hvar,reg,dx,x,var,son,trans_matrix,grav_var,rt_var)
@@ -3256,7 +3247,7 @@ module hydro_commons
 
         ! 3. Compute the HI density
         xHI = var(0,hvar%ids(idx_xHI))
-        HI_density = var(0,hvar%ids(1)) * (1d0 - metal_mass - dust_mass) * xHI
+        HI_density = var(0,hvar%ids(1)) * (1d0 - metal_mass - dust_mass) * XH * xHI
     end function HI_density
 
 function HII_density(my_amr,my_sim,my_rt,hvar,reg,dx,x,var,son,trans_matrix,grav_var,rt_var)
@@ -3299,7 +3290,7 @@ function HII_density(my_amr,my_sim,my_rt,hvar,reg,dx,x,var,son,trans_matrix,grav
 
         ! 3. Compute the HI density
         xHII = var(0,hvar%ids(idx_xHII))
-        HII_density = var(0,hvar%ids(1)) * (1d0 - metal_mass - dust_mass) * xHII
+        HII_density = var(0,hvar%ids(1)) * (1d0 - metal_mass - dust_mass) * XH * xHII
     end function HII_density
 
     function H2_density(my_amr,my_sim,my_rt,hvar,reg,dx,x,var,son,trans_matrix,grav_var,rt_var)
@@ -3344,7 +3335,7 @@ function HII_density(my_amr,my_sim,my_rt,hvar,reg,dx,x,var,son,trans_matrix,grav
         ! 3. Compute the xH2, i.e. n(H2)/n(H): the abundance of H2 molecules per
         !    hydrogen nucleus.  (1 - xHI - xHII) is the fraction of hydrogen
         !    nuclei locked in molecules under either RAMSES convention.
-        xH2 = (1.d0 - var(0,hvar%ids(17)) - var(0,hvar%ids(18))) / 2d0
+        xH2 = (1.d0 - var(0,hvar%ids(idx_xHI)) - var(0,hvar%ids(idx_xHII))) / 2d0
 
         ! 4. rho(H2) = n(H2) * 2*mH = 2 * xH2 * rho_H.  Note (1 - metals - dust)
         !    is the H+He mass fraction, so multiply by XH to strip the helium.
@@ -3367,29 +3358,8 @@ function H2_mass(my_amr,my_sim,my_rt,hvar,reg,dx,x,var,son,trans_matrix,grav_var
         real(dbl),dimension(0:,:),optional,intent(in) :: rt_var
 
         real(dbl) :: H2_mass
-        real(dbl) :: metal_mass,dust_mass,xH2
-        integer :: i
 
-        ! 1. Add up the metal mass
-        metal_mass = 0d0
-        do i = 2, 10
-            metal_mass = metal_mass + var(0,hvar%ids(i))
-        end do
-
-        ! 2. Add up the dust mass
-        dust_mass = 0d0
-        do i = 11, 16
-            dust_mass = dust_mass + var(0,hvar%ids(i))
-        end do
-
-        ! 3. Compute the xH2, i.e. n(H2)/n(H): the abundance of H2 molecules per
-        !    hydrogen nucleus.  (1 - xHI - xHII) is the fraction of hydrogen
-        !    nuclei locked in molecules under either RAMSES convention.
-        xH2 = (1.d0 - var(0,hvar%ids(17)) - var(0,hvar%ids(18))) / 2d0
-
-        ! 4. M(H2) = 2 * xH2 * rho_H * dx^3.  Note (1 - metals - dust) is the
-        !    H+He mass fraction, so multiply by XH to strip the helium.
-        H2_mass = (2d0 * xH2 * var(0,hvar%ids(1)) * (1d0 - metal_mass - dust_mass) * XH) * (dx**3d0)
+        H2_mass = H2_density(my_amr,my_sim,my_rt,hvar,reg,dx,x,var,son) * dx**3d0
     end function H2_mass
 
     function xH2(my_amr,my_sim,my_rt,hvar,reg,dx,x,var,son,trans_matrix,grav_var,rt_var)
@@ -4152,8 +4122,8 @@ function H2_mass(my_amr,my_sim,my_rt,hvar,reg,dx,x,var,son,trans_matrix,grav_var
         real(dbl),dimension(0:my_amr%twondim,1:my_sim%nvar),intent(in) :: var
         integer,dimension(0:my_amr%twondim),intent(in) :: son
         real(dbl),dimension(1:3,1:3),optional,intent(in) :: trans_matrix
-        real(dbl),dimension(0:my_amr%twondim,1:4),optional,intent(in) :: grav_var
-        real(dbl),dimension(0:my_amr%twondim,1:my_rt%nRTvar),optional,intent(in) :: rt_var
+        real(dbl),dimension(0:,:),optional,intent(in) :: grav_var
+        real(dbl),dimension(0:,:),optional,intent(in) :: rt_var
 
         real(dbl) :: fraction_smallC
         real(dbl) :: total_A_grain, total_grains
@@ -4176,8 +4146,8 @@ function H2_mass(my_amr,my_sim,my_rt,hvar,reg,dx,x,var,son,trans_matrix,grav_var
         real(dbl),dimension(0:my_amr%twondim,1:my_sim%nvar),intent(in) :: var
         integer,dimension(0:my_amr%twondim),intent(in) :: son
         real(dbl),dimension(1:3,1:3),optional,intent(in) :: trans_matrix
-        real(dbl),dimension(0:my_amr%twondim,1:4),optional,intent(in) :: grav_var
-        real(dbl),dimension(0:my_amr%twondim,1:my_rt%nRTvar),optional,intent(in) :: rt_var
+        real(dbl),dimension(0:,:),optional,intent(in) :: grav_var
+        real(dbl),dimension(0:,:),optional,intent(in) :: rt_var
 
         real(dbl) :: fraction_largeC
         real(dbl) :: total_A_grain, total_grains
@@ -4200,8 +4170,8 @@ function H2_mass(my_amr,my_sim,my_rt,hvar,reg,dx,x,var,son,trans_matrix,grav_var
         real(dbl),dimension(0:my_amr%twondim,1:my_sim%nvar),intent(in) :: var
         integer,dimension(0:my_amr%twondim),intent(in) :: son
         real(dbl),dimension(1:3,1:3),optional,intent(in) :: trans_matrix
-        real(dbl),dimension(0:my_amr%twondim,1:4),optional,intent(in) :: grav_var
-        real(dbl),dimension(0:my_amr%twondim,1:my_rt%nRTvar),optional,intent(in) :: rt_var
+        real(dbl),dimension(0:,:),optional,intent(in) :: grav_var
+        real(dbl),dimension(0:,:),optional,intent(in) :: rt_var
 
         real(dbl) :: fraction_smallSil
         real(dbl) :: total_A_grain, total_grains
@@ -4224,8 +4194,8 @@ function H2_mass(my_amr,my_sim,my_rt,hvar,reg,dx,x,var,son,trans_matrix,grav_var
         real(dbl),dimension(0:my_amr%twondim,1:my_sim%nvar),intent(in) :: var
         integer,dimension(0:my_amr%twondim),intent(in) :: son
         real(dbl),dimension(1:3,1:3),optional,intent(in) :: trans_matrix
-        real(dbl),dimension(0:my_amr%twondim,1:4),optional,intent(in) :: grav_var
-        real(dbl),dimension(0:my_amr%twondim,1:my_rt%nRTvar),optional,intent(in) :: rt_var
+        real(dbl),dimension(0:,:),optional,intent(in) :: grav_var
+        real(dbl),dimension(0:,:),optional,intent(in) :: rt_var
 
         real(dbl) :: fraction_largeSil
         real(dbl) :: total_A_grain, total_grains
@@ -4585,8 +4555,8 @@ function H2_mass(my_amr,my_sim,my_rt,hvar,reg,dx,x,var,son,trans_matrix,grav_var
         real(dbl),dimension(0:my_amr%twondim,1:my_sim%nvar),intent(in) :: var
         integer,dimension(0:my_amr%twondim),intent(in) :: son
         real(dbl),dimension(1:3,1:3),optional,intent(in) :: trans_matrix
-        real(dbl),dimension(0:my_amr%twondim,1:4),optional,intent(in) :: grav_var
-        real(dbl),dimension(0:my_amr%twondim,1:my_rt%nRTvar),optional,intent(in) :: rt_var
+        real(dbl),dimension(0:,:),optional,intent(in) :: grav_var
+        real(dbl),dimension(0:,:),optional,intent(in) :: rt_var
 
         integer :: igroup,igrp
         real(dbl) :: rt_flux_group
@@ -4920,6 +4890,7 @@ function H2_mass(my_amr,my_sim,my_rt,hvar,reg,dx,x,var,son,trans_matrix,grav_var
         integer, dimension(6) :: dust_ids
         logical :: need_dust, need_pahs
 
+        hydrogen_fraction_id = vardict%get('hydrogen_fraction')
         sil_small_fraction_id = vardict%get('SilSmall_fraction')
         sil_large_fraction_id = vardict%get('SilLarge_fraction')
 
@@ -5854,23 +5825,21 @@ function H2_mass(my_amr,my_sim,my_rt,hvar,reg,dx,x,var,son,trans_matrix,grav_var
             ! Mass of the hydrogen gas
             hvar%type = 'derived'
             hvar%name = 'hydrogen_mass'
-            allocate(hvar%ids(16))
-            hvar%ids(1) = vardict%get('density')
-            hvar%ids(2) = vardict%get('iron_fraction')
-            hvar%ids(3) = vardict%get('oxygen_fraction')
-            hvar%ids(4) = vardict%get('carbon_fraction')
-            hvar%ids(5) = vardict%get('silicon_fraction')
-            hvar%ids(6) = vardict%get('magnesium_fraction')
-            hvar%ids(7) = vardict%get('sulfur_fraction')
-            hvar%ids(8) = vardict%get('nitrogen_fraction')
-            hvar%ids(9) = vardict%get('calcium_fraction')
-            hvar%ids(10) = vardict%get('neon_fraction')
-            hvar%ids(11) = vardict%get('PAHSmall_fraction')
-            hvar%ids(12) = vardict%get('PAHLarge_fraction')
-            hvar%ids(13) = vardict%get('CSmall_fraction')
-            hvar%ids(14) = vardict%get('CLarge_fraction')
-            hvar%ids(15) = vardict%get('SilSmall_fraction')
-            hvar%ids(16) = vardict%get('SilLarge_fraction')
+            call set_optional_dust_ids(vardict,dust_ids,ndust)
+            if (my_sim%metallicity) then
+                allocate(hvar%ids(2+ndust))
+                hvar%ids(1) = vardict%get('density')
+                hvar%ids(2) = vardict%get('metallicity')
+                call append_present_ids(dust_ids,6,hvar%ids,2,ndust)
+            else
+                nmetal = my_sim%nmetals
+                allocate(hvar%ids(1+nmetal+ndust))
+                hvar%ids(1) = vardict%get('density')
+                do i = 1, nmetal
+                    hvar%ids(1+i) = vardict%get(trim(my_sim%metal_varnames(i)))
+                end do
+                call append_present_ids(dust_ids,6,hvar%ids,1+nmetal,ndust)
+            end if
             hvar%myfunction => hydrogen_mass
         case ('HI_density')
             ! Density of the neutral hydrogen gas
@@ -5944,25 +5913,25 @@ function H2_mass(my_amr,my_sim,my_rt,hvar,reg,dx,x,var,son,trans_matrix,grav_var
             ! Mass of the molecular hydrogen gas
             hvar%type = 'derived'
             hvar%name = 'H2_mass'
-            allocate(hvar%ids(18))
-            hvar%ids(1) = vardict%get('density')
-            hvar%ids(2) = vardict%get('iron_fraction')
-            hvar%ids(3) = vardict%get('oxygen_fraction')
-            hvar%ids(4) = vardict%get('carbon_fraction')
-            hvar%ids(5) = vardict%get('silicon_fraction')
-            hvar%ids(6) = vardict%get('magnesium_fraction')
-            hvar%ids(7) = vardict%get('sulfur_fraction')
-            hvar%ids(8) = vardict%get('nitrogen_fraction')
-            hvar%ids(9) = vardict%get('calcium_fraction')
-            hvar%ids(10) = vardict%get('neon_fraction')
-            hvar%ids(11) = vardict%get('PAHSmall_fraction')
-            hvar%ids(12) = vardict%get('PAHLarge_fraction')
-            hvar%ids(13) = vardict%get('CSmall_fraction')
-            hvar%ids(14) = vardict%get('CLarge_fraction')
-            hvar%ids(15) = vardict%get('SilSmall_fraction')
-            hvar%ids(16) = vardict%get('SilLarge_fraction')
-            hvar%ids(17) = vardict%get('xHI')
-            hvar%ids(18) = vardict%get('xHII')
+            call set_optional_dust_ids(vardict,dust_ids,ndust)
+            if (my_sim%metallicity) then
+                allocate(hvar%ids(4+ndust))
+                hvar%ids(1) = vardict%get('density')
+                hvar%ids(2) = vardict%get('metallicity')
+                call append_present_ids(dust_ids,6,hvar%ids,2,ndust)
+                hvar%ids(3+ndust) = vardict%get('xHI')
+                hvar%ids(4+ndust) = vardict%get('xHII')
+            else
+                nmetal = my_sim%nmetals
+                allocate(hvar%ids(3+nmetal+ndust))
+                hvar%ids(1) = vardict%get('density')
+                do i = 1, nmetal
+                    hvar%ids(1+i) = vardict%get(trim(my_sim%metal_varnames(i)))
+                end do
+                call append_present_ids(dust_ids,6,hvar%ids,1+nmetal,ndust)
+                hvar%ids(2+nmetal+ndust) = vardict%get('xHI')
+                hvar%ids(3+nmetal+ndust) = vardict%get('xHII')
+            end if
             hvar%myfunction => H2_mass
         case ('xH2')
             ! Fraction of hydrogen in molecular form

@@ -524,6 +524,7 @@ module amr_profiles
             integer,dimension(:),allocatable :: son,tempson,iig
             integer,dimension(:),allocatable :: ind_cell,ind_cell2
             integer ,dimension(1,0:amr%twondim) :: ind_nbor
+            logical,dimension(1,1:6) :: coarser
             logical,dimension(:),allocatable :: ref
             type(level),dimension(1:100) :: grid
 
@@ -833,7 +834,7 @@ module amr_profiles
                                     ! Get neighbours
                                     allocate(ind_cell2(1))
                                     ind_cell2(1) = ind_cell(i)
-                                    call getnbor(son,nbor,ind_cell2,ind_nbor,1)
+                                    call getnbor(son,nbor,ind_cell2,ind_nbor,1,coarser)
                                     deallocate(ind_cell2)
                                     allocate(tempvar(0:amr%twondim,sim%nvar))
                                     allocate(tempson(0:amr%twondim))
@@ -859,6 +860,7 @@ module amr_profiles
                                     do inbor=1,amr%twondim
                                         tempvar(inbor,:) = var(ind_nbor(1,inbor),:)
                                         tempson(inbor)       = son(ind_nbor(1,inbor))
+                                        if (coarser(1,inbor)) tempson(inbor) = -1
                                         if (prof_data%use_gravity) tempgrav_var(inbor,:) = dble(grav_var(ind_nbor(1,inbor),:))
                                         if (prof_data%use_rt) then
                                             temprt_var(inbor,:) = dble(rt_var(ind_nbor(1,inbor),:))
@@ -867,16 +869,16 @@ module amr_profiles
                                     tot_sel = tot_sel + 1
                                     do ifilt=1,prof_data%nfilter
                                         if (prof_data%use_gravity .and. prof_data%use_rt) then
-                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx,tempvar,tempson,&
+                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx*sim%boxlen,tempvar,tempson,&
                                                                     &trans_matrix,tempgrav_var,temprt_var)
                                         else if (prof_data%use_gravity) then
-                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx,tempvar,tempson,&
+                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx*sim%boxlen,tempvar,tempson,&
                                                                     &trans_matrix,tempgrav_var)
                                         else if (prof_data%use_rt) then
-                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx,tempvar,tempson,&
+                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx*sim%boxlen,tempvar,tempson,&
                                                                     &trans_matrix,rt_var=temprt_var)
                                         else
-                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx,tempvar,tempson,&
+                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx*sim%boxlen,tempvar,tempson,&
                                                                     &trans_matrix)
                                         end if
                                         if (ok_filter) then
@@ -888,7 +890,7 @@ module amr_profiles
                                                                 & prof_data%xdata,prof_data%linthresh,&
                                                                 & prof_data%zero_index,prof_data%xvar,&
                                                                 & tempgrav_var,temprt_var)
-                                                if (binpos.ne.0) call bindata(reg,x(i,:),tempvar,tempson,dx,prof_data,binpos,ifilt,trans_matrix,tempgrav_var,temprt_var)
+                                                if (binpos.ne.0) call bindata(reg,x(i,:),tempvar,tempson,dx*sim%boxlen,prof_data,binpos,ifilt,trans_matrix,tempgrav_var,temprt_var)
                                             else if (prof_data%use_gravity) then
                                                 call findbinpos(amr,sim,rtinfo,reg,xtemp,tempvar,tempson,&
                                                                 & dx,binpos,ytemp,trans_matrix,&
@@ -896,7 +898,7 @@ module amr_profiles
                                                                 & prof_data%xdata,prof_data%linthresh,&
                                                                 & prof_data%zero_index,prof_data%xvar,&
                                                                 & tempgrav_var)
-                                                if (binpos.ne.0) call bindata(reg,x(i,:),tempvar,tempson,dx,prof_data,binpos,ifilt,trans_matrix,tempgrav_var)
+                                                if (binpos.ne.0) call bindata(reg,x(i,:),tempvar,tempson,dx*sim%boxlen,prof_data,binpos,ifilt,trans_matrix,tempgrav_var)
                                             else if (prof_data%use_rt) then
                                                  call findbinpos(amr,sim,rtinfo,reg,xtemp,tempvar,tempson,&
                                                                 & dx,binpos,ytemp,trans_matrix,&
@@ -904,14 +906,14 @@ module amr_profiles
                                                                 & prof_data%xdata,prof_data%linthresh,&
                                                                 & prof_data%zero_index,prof_data%xvar,&
                                                                 & rtvars=temprt_var)
-                                                if (binpos.ne.0) call bindata(reg,x(i,:),tempvar,tempson,dx,prof_data,binpos,ifilt,trans_matrix,rt_var=temprt_var)
+                                                if (binpos.ne.0) call bindata(reg,x(i,:),tempvar,tempson,dx*sim%boxlen,prof_data,binpos,ifilt,trans_matrix,rt_var=temprt_var)
                                             else
                                                 call findbinpos(amr,sim,rtinfo,reg,xtemp,tempvar,tempson,&
                                                                 & dx,binpos,ytemp,trans_matrix,&
                                                                 & prof_data%scaletype,prof_data%nbins,&
                                                                 & prof_data%xdata,prof_data%linthresh,&
                                                                 & prof_data%zero_index,prof_data%xvar)
-                                                if (binpos.ne.0) call bindata(reg,x(i,:),tempvar,tempson,dx,prof_data,binpos,ifilt,trans_matrix)
+                                                if (binpos.ne.0) call bindata(reg,x(i,:),tempvar,tempson,dx*sim%boxlen,prof_data,binpos,ifilt,trans_matrix)
                                             end if
                                             if (binpos.ne.0)total_ncell(ifilt) = total_ncell(ifilt) + 1
                                         end if
@@ -1273,16 +1275,16 @@ module amr_profiles
                                     tot_sel = tot_sel + 1
                                     do ifilt=1,prof_data%nfilter
                                         if (prof_data%use_gravity .and. prof_data%use_rt) then
-                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx,tempvar,tempson,&
+                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx*sim%boxlen,tempvar,tempson,&
                                                                     &trans_matrix,tempgrav_var,temprt_var)
                                         else if (prof_data%use_rt) then
-                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx,tempvar,tempson,&
+                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx*sim%boxlen,tempvar,tempson,&
                                                                     &trans_matrix,rt_var=temprt_var)
                                         else if (prof_data%use_gravity) then
-                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx,tempvar,tempson,&
+                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx*sim%boxlen,tempvar,tempson,&
                                                                     &trans_matrix,tempgrav_var)
                                         else
-                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx,tempvar,tempson,&
+                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx*sim%boxlen,tempvar,tempson,&
                                                                     &trans_matrix)
                                         end if
                                         if (ok_filter) then
@@ -1294,7 +1296,7 @@ module amr_profiles
                                                                 & prof_data%xdata,prof_data%linthresh,&
                                                                 & prof_data%zero_index,prof_data%xvar,&
                                                                 & tempgrav_var,temprt_var)
-                                                if (binpos.ne.0) call bindata(reg,x(i,:),tempvar,tempson,dx,prof_data,binpos,ifilt,trans_matrix,tempgrav_var,temprt_var)
+                                                if (binpos.ne.0) call bindata(reg,x(i,:),tempvar,tempson,dx*sim%boxlen,prof_data,binpos,ifilt,trans_matrix,tempgrav_var,temprt_var)
                                             else if (prof_data%use_rt) then
                                                 call findbinpos(amr,sim,rtinfo,reg,xtemp,tempvar,tempson,&
                                                                 & dx,binpos,ytemp,trans_matrix,&
@@ -1302,7 +1304,7 @@ module amr_profiles
                                                                 & prof_data%xdata,prof_data%linthresh,&
                                                                 & prof_data%zero_index,prof_data%xvar,&
                                                                 & tempgrav_var,rtvars=temprt_var)
-                                                if (binpos.ne.0) call bindata(reg,x(i,:),tempvar,tempson,dx,prof_data,binpos,ifilt,trans_matrix,rt_var=temprt_var)
+                                                if (binpos.ne.0) call bindata(reg,x(i,:),tempvar,tempson,dx*sim%boxlen,prof_data,binpos,ifilt,trans_matrix,rt_var=temprt_var)
                                             else if (prof_data%use_gravity) then
                                                 call findbinpos(amr,sim,rtinfo,reg,xtemp,tempvar,tempson,&
                                                                 & dx,binpos,ytemp,trans_matrix,&
@@ -1310,14 +1312,14 @@ module amr_profiles
                                                                 & prof_data%xdata,prof_data%linthresh,&
                                                                 & prof_data%zero_index,prof_data%xvar,&
                                                                 & tempgrav_var)
-                                                if (binpos.ne.0) call bindata(reg,x(i,:),tempvar,tempson,dx,prof_data,binpos,ifilt,trans_matrix,tempgrav_var)
+                                                if (binpos.ne.0) call bindata(reg,x(i,:),tempvar,tempson,dx*sim%boxlen,prof_data,binpos,ifilt,trans_matrix,tempgrav_var)
                                             else
                                                 call findbinpos(amr,sim,rtinfo,reg,xtemp,tempvar,tempson,&
                                                                 & dx,binpos,ytemp,trans_matrix,&
                                                                 & prof_data%scaletype,prof_data%nbins,&
                                                                 & prof_data%xdata,prof_data%linthresh,&
                                                                 & prof_data%zero_index,prof_data%xvar)
-                                                if (binpos.ne.0) call bindata(reg,x(i,:),tempvar,tempson,dx,prof_data,binpos,ifilt,trans_matrix)
+                                                if (binpos.ne.0) call bindata(reg,x(i,:),tempvar,tempson,dx*sim%boxlen,prof_data,binpos,ifilt,trans_matrix)
                                             end if
                                             if (binpos.ne.0)total_ncell(ifilt) = total_ncell(ifilt) + 1
                                         end if
@@ -1789,16 +1791,16 @@ module amr_profiles
 
                                     do ifilt=1,prof_data%nfilter
                                         if (prof_data%use_gravity .and. prof_data%use_rt) then
-                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx,tempvar,tempson,&
+                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx*sim%boxlen,tempvar,tempson,&
                                                                     &trans_matrix,tempgrav_var,temprt_var)
                                         else if (prof_data%use_rt) then
-                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx,tempvar,tempson,&
+                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx*sim%boxlen,tempvar,tempson,&
                                                                     &trans_matrix,rt_var=temprt_var)
                                         else if (prof_data%use_gravity) then
-                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx,tempvar,tempson,&
+                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx*sim%boxlen,tempvar,tempson,&
                                                                     &trans_matrix,tempgrav_var)
                                         else
-                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx,tempvar,tempson,&
+                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx*sim%boxlen,tempvar,tempson,&
                                                                     &trans_matrix)
                                         end if
                                         if (ok_filter) then
@@ -1818,7 +1820,7 @@ module amr_profiles
                                                                 &prof_data%linthresh(2),prof_data%zero_index(2),&
                                                                 &prof_data%yvar,tempgrav_var,temprt_var)
                                                 if (xbinpos.ne.0.and.ybinpos.ne.0) call bindata_twod(reg,x(i,:),&
-                                                                                        &tempvar,tempson,dx,prof_data,&
+                                                                                        &tempvar,tempson,dx*sim%boxlen,prof_data,&
                                                                                         &xbinpos,ybinpos,ifilt,&
                                                                                         &trans_matrix,tempgrav_var,temprt_var)
                                             else if (prof_data%use_rt) then
@@ -1835,7 +1837,7 @@ module amr_profiles
                                                                 &prof_data%linthresh(2),prof_data%zero_index(2),&
                                                                 &prof_data%yvar,rtvars=temprt_var)
                                                 if (xbinpos.ne.0.and.ybinpos.ne.0) call bindata_twod(reg,x(i,:),&
-                                                                                        &tempvar,tempson,dx,prof_data,&
+                                                                                        &tempvar,tempson,dx*sim%boxlen,prof_data,&
                                                                                         &xbinpos,ybinpos,ifilt,&
                                                                                         &trans_matrix,rt_var=temprt_var)
                                             else if (prof_data%use_gravity) then
@@ -1852,7 +1854,7 @@ module amr_profiles
                                                                 &prof_data%linthresh(2),prof_data%zero_index(2),&
                                                                 &prof_data%yvar,tempgrav_var)
                                                 if (xbinpos.ne.0.and.ybinpos.ne.0) call bindata_twod(reg,x(i,:),&
-                                                                                        &tempvar,tempson,dx,prof_data,&
+                                                                                        &tempvar,tempson,dx*sim%boxlen,prof_data,&
                                                                                         &xbinpos,ybinpos,ifilt,&
                                                                                         &trans_matrix,tempgrav_var)
                                             else
@@ -1869,7 +1871,7 @@ module amr_profiles
                                                                 &prof_data%linthresh(2),prof_data%zero_index(2),&
                                                                 &prof_data%yvar)
                                                 if (xbinpos.ne.0.and.ybinpos.ne.0) call bindata_twod(reg,x(i,:),&
-                                                                                        &tempvar,tempson,dx,prof_data,&
+                                                                                        &tempvar,tempson,dx*sim%boxlen,prof_data,&
                                                                                         &xbinpos,ybinpos,ifilt,&
                                                                                         &trans_matrix)
                                             end if
@@ -1943,6 +1945,7 @@ module amr_profiles
             integer,dimension(:),allocatable :: son,tempson,iig
             integer,dimension(:),allocatable :: ind_cell,ind_cell2
             integer ,dimension(1,0:amr%twondim) :: ind_nbor
+            logical,dimension(1,1:6) :: coarser
             logical,dimension(:),allocatable :: ref
             type(level),dimension(1:100) :: grid
 
@@ -2242,7 +2245,7 @@ module amr_profiles
                                     ! Get neighbours
                                     allocate(ind_cell2(1))
                                     ind_cell2(1) = ind_cell(i)
-                                    call getnbor(son,nbor,ind_cell2,ind_nbor,1)
+                                    call getnbor(son,nbor,ind_cell2,ind_nbor,1,coarser)
                                     deallocate(ind_cell2)
                                     allocate(tempvar(0:amr%twondim,sim%nvar))
                                     allocate(tempson(0:amr%twondim))
@@ -2267,6 +2270,7 @@ module amr_profiles
                                     do inbor=1,amr%twondim
                                         tempvar(inbor,:) = var(ind_nbor(1,inbor),:)
                                         tempson(inbor)       = son(ind_nbor(1,inbor))
+                                        if (coarser(1,inbor)) tempson(inbor) = -1
                                         if (prof_data%use_gravity) tempgrav_var(inbor,:) = dble(grav_var(ind_nbor(1,inbor),:))
                                         if (prof_data%use_rt) then
                                             temprt_var(inbor,:) = dble(rt_var(ind_nbor(1,inbor),:))
@@ -2275,16 +2279,16 @@ module amr_profiles
                                     tot_sel = tot_sel + 1
                                     do ifilt=1,prof_data%nfilter
                                         if (prof_data%use_gravity .and. prof_data%use_rt) then
-                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx,tempvar,tempson,&
+                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx*sim%boxlen,tempvar,tempson,&
                                                                     &trans_matrix,tempgrav_var,temprt_var)
                                         else if (prof_data%use_rt) then
-                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx,tempvar,tempson,&
+                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx*sim%boxlen,tempvar,tempson,&
                                                                     &trans_matrix,rt_var=temprt_var)
                                         else if (prof_data%use_gravity) then
-                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx,tempvar,tempson,&
+                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx*sim%boxlen,tempvar,tempson,&
                                                                     &trans_matrix,tempgrav_var)
                                         else
-                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx,tempvar,tempson,&
+                                            ok_filter = filter_cell(reg,prof_data%filters(ifilt),xtemp,dx*sim%boxlen,tempvar,tempson,&
                                                                     &trans_matrix)
                                         end if
                                         if (ok_filter) then
@@ -2304,7 +2308,7 @@ module amr_profiles
                                                                 &prof_data%linthresh(2),prof_data%zero_index(2),&
                                                                 &prof_data%yvar,tempgrav_var,temprt_var)
                                                 if (xbinpos.ne.0.and.ybinpos.ne.0) call bindata_twod(reg,x(i,:),&
-                                                                                        &tempvar,tempson,dx,prof_data,&
+                                                                                        &tempvar,tempson,dx*sim%boxlen,prof_data,&
                                                                                         &xbinpos,ybinpos,ifilt,&
                                                                                         &trans_matrix,tempgrav_var,temprt_var)
                                             else if (prof_data%use_rt) then
@@ -2321,7 +2325,7 @@ module amr_profiles
                                                                 &prof_data%linthresh(2),prof_data%zero_index(2),&
                                                                 &prof_data%yvar,rtvars=temprt_var)
                                                 if (xbinpos.ne.0.and.ybinpos.ne.0) call bindata_twod(reg,x(i,:),&
-                                                                                        &tempvar,tempson,dx,prof_data,&
+                                                                                        &tempvar,tempson,dx*sim%boxlen,prof_data,&
                                                                                         &xbinpos,ybinpos,ifilt,&
                                                                                         &trans_matrix,rt_var=temprt_var)
                                             else if (prof_data%use_gravity) then
@@ -2338,7 +2342,7 @@ module amr_profiles
                                                                 &prof_data%linthresh(2),prof_data%zero_index(2),&
                                                                 &prof_data%yvar,tempgrav_var)
                                                 if (xbinpos.ne.0.and.ybinpos.ne.0) call bindata_twod(reg,x(i,:),&
-                                                                                        &tempvar,tempson,dx,prof_data,&
+                                                                                        &tempvar,tempson,dx*sim%boxlen,prof_data,&
                                                                                         &xbinpos,ybinpos,ifilt,&
                                                                                         &trans_matrix,tempgrav_var)
                                             else
@@ -2355,7 +2359,7 @@ module amr_profiles
                                                                 &prof_data%linthresh(2),prof_data%zero_index(2),&
                                                                 &prof_data%yvar)
                                                 if (xbinpos.ne.0.and.ybinpos.ne.0) call bindata_twod(reg,x(i,:),&
-                                                                                        &tempvar,tempson,dx,prof_data,&
+                                                                                        &tempvar,tempson,dx*sim%boxlen,prof_data,&
                                                                                         &xbinpos,ybinpos,ifilt,&
                                                                                         &trans_matrix)
                                             end if

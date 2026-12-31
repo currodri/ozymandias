@@ -782,7 +782,7 @@ derived_gas_variables = dict(
             'bin_max':1e+8,
             'vmin_galaxy':1e+3,
             'vmax_galaxy':1e+8,
-            'code_units':'code_length*code_length*code_length',
+            'code_units':'ramses_length*ramses_length*ramses_length',
             'neighbour':False,
             'symlog':False
         },
@@ -1099,7 +1099,7 @@ derived_gas_variables = dict(
                         'bin_max':2e-31,
                         'vmin_galaxy':6e-34,
                         'vmax_galaxy':6e-30,
-                        'code_units':'code_pressure/code_length',
+                        'code_units':'code_pressure/ramses_length',
                         'neighbour':True,
                         'symlog':False
 
@@ -1115,7 +1115,7 @@ derived_gas_variables = dict(
                         'bin_max':1e3,
                         'vmin_galaxy':3e-2,
                         'vmax_galaxy':3e1,
-                        'code_units':'code_length',
+                        'code_units':'ramses_length',
                         'neighbour':True,
                         'symlog':False
 
@@ -1131,7 +1131,7 @@ derived_gas_variables = dict(
                         'bin_max':1e3,
                         'vmin_galaxy':3e-2,
                         'vmax_galaxy':3e1,
-                        'code_units':'code_length',
+                        'code_units':'ramses_length',
                         'neighbour':True,
                         'symlog':False
 
@@ -1147,7 +1147,7 @@ derived_gas_variables = dict(
                         'bin_max':2e-31,
                         'vmin_galaxy':-2e-28,
                         'vmax_galaxy':2e-28,
-                        'code_units':'code_pressure/code_length',
+                        'code_units':'code_pressure/ramses_length',
                         'neighbour':True,
                         'symlog':True
 
@@ -1163,7 +1163,7 @@ derived_gas_variables = dict(
                         'bin_max':2e-31,
                         'vmin_galaxy':-2e-28,
                         'vmax_galaxy':2e-28,
-                        'code_units':'code_pressure/code_length',
+                        'code_units':'code_pressure/ramses_length',
                         'neighbour':True,
                         'symlog':True
 
@@ -1179,7 +1179,7 @@ derived_gas_variables = dict(
                         'bin_max':2e-31,
                         'vmin_galaxy':-2e-28,
                         'vmax_galaxy':2e-28,
-                        'code_units':'code_pressure/code_length',
+                        'code_units':'code_pressure/ramses_length',
                         'neighbour':True,
                         'symlog':True
 
@@ -1195,7 +1195,7 @@ derived_gas_variables = dict(
                         'bin_max':2e-31,
                         'vmin_galaxy':-2e-28,
                         'vmax_galaxy':2e-28,
-                        'code_units':'code_pressure/code_length',
+                        'code_units':'code_pressure/ramses_length',
                         'neighbour':True,
                         'symlog':True
 
@@ -1212,6 +1212,7 @@ derived_gas_variables = dict(
                         'vmin_galaxy':3e-33, 
                         'vmax_galaxy':1e-23,
                         'code_units':'code_energy_density/code_time',
+                        'neighbour':True,
                         'neighbour':False,
                         'symlog':False
 
@@ -1296,6 +1297,7 @@ derived_gas_variables = dict(
                         'linthresh':1e-2,
                         'linscale':1e-2,
                         'code_units':'dimensionless',
+                        'gravity':True,
                         'neighbour':True,
                         'symlog':True
 
@@ -1314,6 +1316,7 @@ derived_gas_variables = dict(
                         'linthresh':1e-2,
                         'linscale':1e-2,
                         'code_units':'dimensionless',
+                        'gravity':True,
                         'neighbour':True,
                         'symlog':True
 
@@ -1332,6 +1335,7 @@ derived_gas_variables = dict(
                         'linthresh':1,
                         'linscale':1,
                         'code_units':'dimensionless',
+                        'gravity':True,
                         'neighbour':True,
                         'symlog':True
 
@@ -1348,6 +1352,7 @@ derived_gas_variables = dict(
                         'vmin_galaxy':1e-3,
                         'vmax_galaxy':+10,
                         'code_units':'dimensionless',
+                        'gravity':True,
                         'neighbour':True,
                         'symlog':False
 
@@ -1364,6 +1369,7 @@ derived_gas_variables = dict(
                         'vmin_galaxy':1e-3,
                         'vmax_galaxy':+10,
                         'code_units':'dimensionless',
+                        'gravity':True,
                         'neighbour':True,
                         'symlog':False
 
@@ -1382,6 +1388,7 @@ derived_gas_variables = dict(
                         'linthresh':1,
                         'linscale':1,
                         'code_units':'dimensionless',
+                        'gravity':True,
                         'neighbour':True,
                         'symlog':True
 
@@ -1398,6 +1405,7 @@ derived_gas_variables = dict(
                         'vmin_galaxy':1e-3,
                         'vmax_galaxy':+10,
                         'code_units':'dimensionless',
+                        'gravity':True,
                         'neighbour':True,
                         'symlog':False
 
@@ -1414,6 +1422,7 @@ derived_gas_variables = dict(
                         'vmin_galaxy':1e-3,
                         'vmax_galaxy':+10,
                         'code_units':'dimensionless',
+                        'gravity':True,
                         'neighbour':True,
                         'symlog':False
 
@@ -1432,6 +1441,7 @@ derived_gas_variables = dict(
                         'linthresh':1,
                         'linscale':1,
                         'code_units':'dimensionless',
+                        'gravity':True,
                         'neighbour':True,
                         'symlog':True
 
@@ -1448,6 +1458,7 @@ derived_gas_variables = dict(
                         'vmin_galaxy':1e-3,
                         'vmax_galaxy':+10,
                         'code_units':'dimensionless',
+                        'gravity':True,
                         'neighbour':True,
                         'symlog':False
 
@@ -1464,6 +1475,7 @@ derived_gas_variables = dict(
                         'vmin_galaxy':1e-3,
                         'vmax_galaxy':+10,
                         'code_units':'dimensionless',
+                        'gravity':True,
                         'neighbour':True,
                         'symlog':False
 
@@ -1482,6 +1494,7 @@ derived_gas_variables = dict(
                         'linthresh':1,
                         'linscale':1e-5,
                         'code_units':'dimensionless',
+                        'gravity':True,
                         'neighbour':True,
                         'symlog':True
 
@@ -1498,6 +1511,7 @@ derived_gas_variables = dict(
                         'vmin_galaxy':1e-3,
                         'vmax_galaxy':+10,
                         'code_units':'dimensionless',
+                        'gravity':True,
                         'neighbour':True,
                         'symlog':False
 
@@ -1514,6 +1528,7 @@ derived_gas_variables = dict(
                         'vmin_galaxy':1e-3,
                         'vmax_galaxy':+10,
                         'code_units':'dimensionless',
+                        'gravity':True,
                         'neighbour':True,
                         'symlog':False
 
@@ -1530,6 +1545,7 @@ derived_gas_variables = dict(
                         'vmin_galaxy':1e-2,
                         'vmax_galaxy':+1e+1,
                         'code_units':'dimensionless',
+                        'gravity':True,
                         'neighbour':True,
                         'symlog':False
 
@@ -1616,7 +1632,7 @@ derived_gas_variables = dict(
                                 'vmax_cgm':5e-3,
                                 'linthresh':1e-3,
                                 'linscale':1e-3,
-                                'code_units': 'code_mass/code_time/code_length/code_length',
+                                'code_units': 'code_mass/code_time/ramses_length/ramses_length',
                                 'neighbour':False,
                                 'symlog':True
     },
@@ -1725,7 +1741,8 @@ gravity_variables = dict(
                         'vmax_galaxy':+2e-9,
                         'linthresh':1,
                         'linscale':1,
-                        'code_units':'code_specific_energy/code_length',
+                        'code_units':'code_specific_energy/ramses_length',
+                        'gravity':True,
                         'neighbour':False,
                         'symlog':True
     },
@@ -1742,7 +1759,8 @@ gravity_variables = dict(
                         'vmax_galaxy':2e-32,
                         'linthresh':100,
                         'linscale':1,
-                        'code_units':'code_pressure/code_length',
+                        'code_units':'code_pressure/ramses_length',
+                        'gravity':True,
                         'neighbour':False,
                         'symlog':True
 
@@ -1760,7 +1778,7 @@ gravity_variables = dict(
                         'vmax_galaxy':2e-32,
                         'linthresh':100,
                         'linscale':1,
-                        'code_units':'code_pressure/code_length',
+                        'code_units':'code_pressure/ramses_length',
                         'neighbour':False,
                         'symlog':True
 
@@ -2176,7 +2194,7 @@ derived_part_variables = dict(
                 'vmax_galaxy':5e+9,
                 'vmin_cgm':3e+1,
                 'vmax_cgm':5e+3,
-                'code_units':'code_density*code_length',
+                'code_units':'code_density*ramses_length',
                 'neighbour':False,
                 'symlog':False
     },

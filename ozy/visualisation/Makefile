@@ -18,10 +18,11 @@ else
 endif
 
 # Add a flag for the RTPRE
-RTPRE = 8
+RTPRE = 4
 
-# Add a flag for the UPRE
-UPRE = 8
+# Bytes per value of the hydro and gravity files: 8, or 4 for outputs in single
+# precision such as SPHINX (their info file starts with a line on U_precision)
+UPRE ?= 8
 
 #=======================================================================
 #                     additional flags
@@ -44,8 +45,8 @@ ifeq ($(F90),gfortran)
 	else
 		HP_FLAGS =
 	endif
-	F90FLAGS = -Ofast -cpp -fPIC -DIMASS -DRTPRE=${RTPRE} ${HEALPIX_DEFINE} -ffree-line-length-256 ${HP_FLAGS} ${FFLAGS}
-	#F90FLAGS = -O0 -g -fbacktrace -cpp -fPIC -DIMASS -ffree-line-length-256 ${HP_FLAGS} -DRTPRE=${RTPRE} ${HEALPIX_DEFINE}
+	F90FLAGS = -Ofast -cpp -fPIC -DIMASS -DRTPRE=${RTPRE} -DUPRE=${UPRE} ${HEALPIX_DEFINE} -ffree-line-length-256 ${HP_FLAGS} ${FFLAGS}
+	#F90FLAGS = -O0 -g -fbacktrace -cpp -fPIC -DIMASS -ffree-line-length-256 ${HP_FLAGS} -DRTPRE=${RTPRE} -DUPRE=${UPRE} ${HEALPIX_DEFINE}
 	FCOMP    = gfortran
     LIBS     =
 endif

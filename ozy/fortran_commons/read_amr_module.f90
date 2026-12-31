@@ -1212,7 +1212,12 @@ module io_ramses
             inquire(file=cooling_file, exist=ok)
             if(ok) call read_cool(cooling_file)
             if (sim%cr) call get_Dcr(repository)
-            Tmin = 1d0 / sim%T2
+            ! Some runs with cosmic rays have spurious cells below 15 K
+            if (sim%cr) then
+                Tmin = 15d0 / sim%T2
+            else
+                Tmin = 1d0 / sim%T2
+            end if
             cV = XH * cVHydrogen * mHydrogen / kBoltzmann
             lambda_crGH08 = 2.63d-16 * ((sim%unit_t**3)/(sim%unit_d*(sim%unit_l**2)))
         endif
@@ -1703,18 +1708,20 @@ module io_ramses
       
     end subroutine getnborcells
 
-    subroutine getnbor(son,nbor,ind_cell,ind_father,ncell)
+    subroutine getnbor(son,nbor,ind_cell,ind_father,ncell,coarser)
         implicit none
         integer::ncell
         integer,dimension(1:amr%ncoarse+amr%twotondim*amr%ngridmax)::son
         integer,dimension(1:amr%ngridmax,1:amr%twondim)::nbor
         integer,dimension(1:ncell)::ind_cell
         integer,dimension(1:ncell,0:amr%twondim)::ind_father
+        logical,dimension(1:ncell,1:amr%twondim),optional::coarser
         !-----------------------------------------------------------------
         ! This subroutine determines the 2*ndim neighboring cells
         ! cells of the input cell (ind_cell). 
         ! If for some reasons they don't exist, the routine returns 
-        ! the input cell.
+        ! the input cell. coarser tells which of them are one level coarser,
+        ! so that their centres are 1.5 cells away instead of one.
         !-----------------------------------------------------------------
         integer::nxny,i,idim,j,iok,ind
         integer,dimension(1:3)::ibound,iskip1,iskip2
@@ -1722,6 +1729,10 @@ module io_ramses
         integer,dimension(1:ncell)::ind_grid_father,pos
         integer,dimension(1:ncell,0:amr%twondim)::igridn,igridn_ok
         integer,dimension(1:ncell,1:amr%twondim)::icelln_ok
+        ! Grid that holds the neighbour of each cell (as in getnborcells; 0 is the cell's own)
+        integer,dimension(1:8,1:6),parameter::ggg=reshape((/1,0,1,0,1,0,1,0, 0,2,0,2,0,2,0,2, &
+                                                          & 3,3,0,0,3,3,0,0, 0,0,4,4,0,0,4,4, &
+                                                          & 5,5,5,5,0,0,0,0, 0,0,0,0,6,6,6,6/),(/8,6/))
 
         ! if (verbose) write(*,*)'ncoarse,ngridmax,twondim: ',amr%ncoarse,amr%ngridmax,amr%twondim
         ! Get father cell
@@ -1770,6 +1781,7 @@ module io_ramses
                     else
                        ind_father(i,j)=ind_cell(i)
                     end if
+                    if (present(coarser)) coarser(i,j) = igridn_ok(iok,ggg(ind,j))<0
                  end if
               end do
            end do

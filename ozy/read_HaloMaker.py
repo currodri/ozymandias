@@ -118,8 +118,9 @@ def read_HM(obj, grouptype):
         ignore = np.fromfile(file=HMfile, dtype=np.int32, count=1)
         tempR = np.fromfile(file=HMfile, dtype=np.float64, count=3)
         ignore = np.fromfile(file=HMfile, dtype=np.int32, count=1)
-        new_group.angular_mom['total'] = obj.array(np.array([tempR[0],tempR[1],tempR[2]]), 
-        'code_mass*code_length*code_velocity')
+        # In 1e11 Msun, km/s and the length unit of the positions
+        new_group.angular_mom['total'] = obj.array(1e11*np.array([tempR[0],tempR[1],tempR[2]]), 
+        'Msun*code_length*km/s').to('code_mass*code_length*code_velocity')
         
         # Halo radius + a,b,c
         tempR = np.fromfile(file=HMfile, dtype=np.float32, count=6)
@@ -128,8 +129,13 @@ def read_HM(obj, grouptype):
         
         # Halo Kinetic,Potential,Thermal
         tempR = np.fromfile(file=HMfile, dtype=np.float32, count=5)
-        new_group.energies['total_kinetic'] = obj.quantity(tempR[1], 'code_mass * code_velocity**2')
-        new_group.energies['total_potential'] = obj.quantity(tempR[1], 'code_mass * code_velocity**2')
+        # HaloMaker is given lengths as fractions of the box and takes them for Mpc:
+        # what it derives from them (potential, virial temperature and velocity) is
+        # right only after dividing by the size of the box in Mpc
+        box_Mpc = float(obj.simulation.boxsize.to('Mpc').d)
+        energy = obj.quantity(1.0, '1e11*Msun*km**2/s**2').to('code_mass * code_velocity**2')
+        new_group.energies['total_kinetic'] = tempR[1] * energy
+        new_group.energies['total_potential'] = tempR[2] / box_Mpc * energy
         
         
         # Halo Spin
@@ -143,8 +149,8 @@ def read_HM(obj, grouptype):
         # Same here for the virial mass…
         m = (tempR[2] * 1e+11)/obj.quantity(1.0, 'code_mass').in_units('Msun').d
         new_group.virial_quantities['mass']   = obj.quantity(m, 'code_mass')
-        new_group.virial_quantities['temperature']   = obj.quantity(tempR[3], 'code_temperature')
-        new_group.virial_quantities['cvel']   = obj.quantity(tempR[4], 'code_velocity')
+        new_group.virial_quantities['temperature']   = obj.quantity(tempR[3] / box_Mpc, 'K').to('code_temperature')
+        new_group.virial_quantities['cvel']   = obj.quantity(tempR[4] / np.sqrt(box_Mpc), 'km/s').to('code_velocity')
         
         # Halo profiles
         tempR = np.fromfile(file=HMfile, dtype=np.float32, count=4)

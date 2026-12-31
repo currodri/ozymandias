@@ -656,31 +656,31 @@ module amr_integrator
                                         end if
                                         filterloop: do ifilt=1,attrs%nfilter
                                             if (attrs%use_gravity.and.attrs%use_rt) then
-                                                ok_filter = filter_cell(reg,attrs%filters(ifilt),xtemp,dx,tempvar,&
+                                                ok_filter = filter_cell(reg,attrs%filters(ifilt),xtemp,dx*sim%boxlen,tempvar,&
                                                                         &tempson,trans_matrix,tempgrav_var,temprt_var)
                                             else if (attrs%use_gravity) then
-                                                ok_filter = filter_cell(reg,attrs%filters(ifilt),xtemp,dx,tempvar,&
+                                                ok_filter = filter_cell(reg,attrs%filters(ifilt),xtemp,dx*sim%boxlen,tempvar,&
                                                                         &tempson,trans_matrix,tempgrav_var)
                                             else if (attrs%use_rt) then
-                                                ok_filter = filter_cell(reg,attrs%filters(ifilt),xtemp,dx,tempvar,&
+                                                ok_filter = filter_cell(reg,attrs%filters(ifilt),xtemp,dx*sim%boxlen,tempvar,&
                                                                         &tempson,trans_matrix, rt_var=temprt_var)
                                             else
-                                                ok_filter = filter_cell(reg,attrs%filters(ifilt),xtemp,dx,tempvar,&
+                                                ok_filter = filter_cell(reg,attrs%filters(ifilt),xtemp,dx*sim%boxlen,tempvar,&
                                                                         &tempson,trans_matrix)
                                             end if
                                             ok_cell_each= ok_cell.and.ok_filter
                                             if (ok_cell_each) then
                                                 total_ncell(ifilt) = total_ncell(ifilt) + 1
                                                 if (attrs%use_gravity.and.attrs%use_rt) then
-                                                    call extract_data(reg,x(i,:),tempvar,tempson,dx,attrs,ifilt,trans_matrix, &
+                                                    call extract_data(reg,x(i,:),tempvar,tempson,dx*sim%boxlen,attrs,ifilt,trans_matrix, &
                                                                     & tempgrav_var,temprt_var)
                                                 else if (attrs%use_rt) then
-                                                    call extract_data(reg,x(i,:),tempvar,tempson,dx,attrs,ifilt,trans_matrix, &
+                                                    call extract_data(reg,x(i,:),tempvar,tempson,dx*sim%boxlen,attrs,ifilt,trans_matrix, &
                                                                     & rt_var=temprt_var)
                                                 else if (attrs%use_gravity) then
-                                                    call extract_data(reg,x(i,:),tempvar,tempson,dx,attrs,ifilt,trans_matrix,tempgrav_var)
+                                                    call extract_data(reg,x(i,:),tempvar,tempson,dx*sim%boxlen,attrs,ifilt,trans_matrix,tempgrav_var)
                                                 else
-                                                    call extract_data(reg,x(i,:),tempvar,tempson,dx,attrs,ifilt,trans_matrix)
+                                                    call extract_data(reg,x(i,:),tempvar,tempson,dx*sim%boxlen,attrs,ifilt,trans_matrix)
                                                 endif
                                             endif
                                         end do filterloop
@@ -754,6 +754,7 @@ module amr_integrator
             integer,dimension(:),allocatable :: son,tempson,iig
             integer,dimension(:),allocatable :: ind_cell,ind_cell2
             integer ,dimension(:,:),allocatable :: ind_nbor
+            logical,dimension(1,1:6) :: coarser
             logical,dimension(:),allocatable :: ref
             type(level),dimension(1:100) :: grid
 
@@ -1067,7 +1068,7 @@ module amr_integrator
                                     ! Get neighbours
                                     allocate(ind_cell2(1))
                                     ind_cell2(1) = ind_cell(i)
-                                    call getnbor(son,nbor,ind_cell2,ind_nbor,1)
+                                    call getnbor(son,nbor,ind_cell2,ind_nbor,1,coarser)
                                     deallocate(ind_cell2)
                                     allocate(tempvar(0:amr%twondim,sim%nvar))
                                     allocate(tempson(0:amr%twondim))
@@ -1092,6 +1093,7 @@ module amr_integrator
                                     do inbor=1,amr%twondim
                                         tempvar(inbor,:) = var(ind_nbor(1,inbor),:)
                                         tempson(inbor)       = son(ind_nbor(1,inbor))
+                                        if (coarser(1,inbor)) tempson(inbor) = -1
                                         if (attrs%use_gravity) tempgrav_var(inbor,:) = dble(grav_var(ind_nbor(1,inbor),:))
                                         if (attrs%use_rt) then
                                             temprt_var(inbor,:) = dble(rt_var(ind_nbor(1,inbor),:))
@@ -1100,10 +1102,10 @@ module amr_integrator
                                 
                                     filterloop: do ifilt=1,attrs%nfilter
                                         if (attrs%use_gravity) then
-                                            ok_filter = filter_cell(reg,attrs%filters(ifilt),xtemp,dx,tempvar,&
+                                            ok_filter = filter_cell(reg,attrs%filters(ifilt),xtemp,dx*sim%boxlen,tempvar,&
                                                                     &tempson,trans_matrix,tempgrav_var)
                                         else
-                                            ok_filter = filter_cell(reg,attrs%filters(ifilt),xtemp,dx,tempvar,&
+                                            ok_filter = filter_cell(reg,attrs%filters(ifilt),xtemp,dx*sim%boxlen,tempvar,&
                                                                     &tempson,trans_matrix)
                                         end if
                                         if (attrs%use_gravity.and.attrs%use_rt) then
@@ -1123,15 +1125,15 @@ module amr_integrator
                                         if (ok_cell_each) then
                                             total_ncell(ifilt) = total_ncell(ifilt) + 1
                                             if (attrs%use_gravity.and.attrs%use_rt) then
-                                                call extract_data(reg,x(i,:),tempvar,tempson,dx,attrs,ifilt,trans_matrix, &
+                                                call extract_data(reg,x(i,:),tempvar,tempson,dx*sim%boxlen,attrs,ifilt,trans_matrix, &
                                                                 & tempgrav_var,temprt_var)
                                             else if (attrs%use_rt) then
-                                                call extract_data(reg,x(i,:),tempvar,tempson,dx,attrs,ifilt,trans_matrix, &
+                                                call extract_data(reg,x(i,:),tempvar,tempson,dx*sim%boxlen,attrs,ifilt,trans_matrix, &
                                                                 & rt_var=temprt_var)
                                             else if (attrs%use_gravity) then
-                                                call extract_data(reg,x(i,:),tempvar,tempson,dx,attrs,ifilt,trans_matrix,tempgrav_var)
+                                                call extract_data(reg,x(i,:),tempvar,tempson,dx*sim%boxlen,attrs,ifilt,trans_matrix,tempgrav_var)
                                             else
-                                                call extract_data(reg,x(i,:),tempvar,tempson,dx,attrs,ifilt,trans_matrix)
+                                                call extract_data(reg,x(i,:),tempvar,tempson,dx*sim%boxlen,attrs,ifilt,trans_matrix)
                                             endif
                                         endif
                                     end do filterloop

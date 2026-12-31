@@ -388,7 +388,7 @@ module maps
         
         real(dbl)   ::kdx, kdx2, dx, ksize
         real(dbl)   ::nexp_f
-        real(dbl)   ::kernel_norm
+        real(dbl)   ::area ! of a cell, in pixels
         integer     ::ipix, jpix
         real(dbl)   ::ipix2, jpix2
         integer     ::ixh,iyh
@@ -422,6 +422,7 @@ module maps
             if (.not. grid(ilevel)%active) cycle
             dx = 0.5**ilevel
             ksize = (dx/min(cam%dx_pixel(1), cam%dx_pixel(2)))
+            area = (dx/cam%dx_pixel(1))*(dx/cam%dx_pixel(2))
             if (ksize .lt. 1.0d0) then
                 ksize = 0.5d0 * ksize
             end if
@@ -442,9 +443,9 @@ module maps
                         ! Project to map
                         do ifilt = 1, proj%nfilter
                             do iweight = 1, proj%nwvars
-                                proj%weights(ifilt,iweight,ixh,iyh) = proj%weights(ifilt,iweight,ixh,iyh) + grid(ilevel)%map(ifilt,iweight,ix,iy)
+                                proj%weights(ifilt,iweight,ixh,iyh) = proj%weights(ifilt,iweight,ixh,iyh) + grid(ilevel)%map(ifilt,iweight,ix,iy)*area
                                 do ivar = 1, proj%nvars
-                                    proj%map(ifilt,ivar,iweight,ixh,iyh) = proj%map(ifilt,ivar,iweight,ixh,iyh) + grid(ilevel)%cube(ifilt,ivar,iweight,ix,iy)
+                                    proj%map(ifilt,ivar,iweight,ixh,iyh) = proj%map(ifilt,ivar,iweight,ixh,iyh) + grid(ilevel)%cube(ifilt,ivar,iweight,ix,iy)*area
                                 end do
                             end do
                         end do
@@ -457,15 +458,6 @@ module maps
                 kdx2 = kdx**2.0d0
 
                 nexpand = nexp_f*min(int(kdx_expand*kdx), nexpand_gauss)
-                if (nexpand .gt. ngauss) then
-                    kernel_norm = gauss_norm_values(ngauss)
-                else if (nexpand .ge. 0) then
-                    kernel_norm = gauss_norm_values(nexpand)
-                else
-                    write (*, *) "ERROR: nexpand < 0 for gauss"
-                    stop
-                end if
-                kernel_norm = 1.0d0/(kernel_norm*twopi*kdx)
                 dx_i = min(max(int(nexpand*kdx), 1), rmax_npix_kernel)
                 rcut2 = dble(dx_i)**2.0d0
                 call create_kfilter
@@ -540,9 +532,11 @@ module maps
                     rpixel2 = ipix2 + jpix2
                     if (rpixel2 .gt. rcut2) cycle
                     ! Compute kernel weight at set distance
-                    kfilter(ipix,jpix) = kernel_norm*exp(-0.5d0*rpixel2/kdx2)
+                    kfilter(ipix,jpix) = exp(-0.5d0*rpixel2/kdx2)
                 end do
             end do
+            ! The pixels of the kernel share exactly what the cell covers
+            kfilter = kfilter*area/sum(kfilter)
 
         end subroutine create_kfilter
 
@@ -1322,6 +1316,7 @@ module maps
             integer,dimension(:),allocatable :: son,tempson,iig
             integer,dimension(:),allocatable :: ind_cell,ind_cell2
             integer ,dimension(1,0:amr%twondim) :: ind_nbor
+            logical,dimension(1,1:6) :: coarser
             logical,dimension(:),allocatable :: ref
             real(dbl) :: rho,map,weight,geo_weight
             real(dbl) :: xmin,ymin
@@ -1681,7 +1676,7 @@ module maps
                                         ! Get neighbours
                                         allocate(ind_cell2(1))
                                         ind_cell2(1) = ind_cell(i)
-                                        call getnbor(son,nbor,ind_cell2,ind_nbor,1)
+                                        call getnbor(son,nbor,ind_cell2,ind_nbor,1,coarser)
                                         deallocate(ind_cell2)
                                         allocate(tempvar(0:amr%twondim,sim%nvar))
                                         allocate(tempson(0:amr%twondim))
@@ -1709,6 +1704,7 @@ module maps
                                         do inbor=1,amr%twondim
                                             tempvar(inbor,:) = var(ind_nbor(1,inbor),:)
                                             tempson(inbor)       = son(ind_nbor(1,inbor))
+                                            if (coarser(1,inbor)) tempson(inbor) = -1
                                             if (read_gravity) tempgrav_var(inbor,:) = dble(grav_var(ind_nbor(1,inbor),:))
                                             if (proj%use_rt) then
                                                 temprt_var(inbor,:) = dble(rt_var(ind_nbor(1,inbor),:))
@@ -2650,6 +2646,7 @@ module maps
                                         ! Get neighbours
                                         allocate(tempvar(0:amr%twondim,sim%nvar))
                                         allocate(tempson(0:amr%twondim))
+                                        if (proj%use_rt) allocate(temprt_var(0:amr%twondim,1:rtinfo%nRTvar))
                                         ! Just add central cell as we do not want neighbours
                                         tempvar(0,:) = var(i,ind,:)
                                         tempson(0)       = son(i,ind)
@@ -2680,31 +2677,30 @@ module maps
                                                 ! Get variable values
                                                 do j=1,size(listpix_clean)
                                                     ix = listpix_clean(j)
-                                                    projvarloop: do ivar=1,proj%nvars
-                                                        if (proj%use_rt) then
-                                                            map = proj%vars(ivar)%myfunction(amr,sim,rtinfo,proj%vars(ivar),bsphere,dx*sim%boxlen,xtemp&
-                                                                    & ,tempvar,tempson,trans_matrix, rt_var=temprt_var)
+                                                    weightvarloop: do iweight = 1, proj%nwvars
+                                                        if (trim(proj%weightvars(iweight)).eq.'cumulative') then
+                                                            rho = 1d0
+                                                        else if (proj%use_rt) then
+                                                            rho = proj%wvars(iweight)%myfunction(amr,sim,rtinfo,proj%wvars(iweight),bsphere,dx*sim%boxlen,xtemp&
+                                                                & ,tempvar,tempson,trans_matrix, rt_var=temprt_var)
                                                         else
-                                                            map = proj%vars(ivar)%myfunction(amr,sim,rtinfo,proj%vars(ivar),bsphere,dx*sim%boxlen,xtemp&
-                                                                    & ,tempvar,tempson,trans_matrix)
+                                                            rho = proj%wvars(iweight)%myfunction(amr,sim,rtinfo,proj%wvars(iweight),bsphere,dx*sim%boxlen,xtemp&
+                                                                & ,tempvar,tempson,trans_matrix)
                                                         end if
-                                                        do iweight = 1, proj%nwvars
-                                                            ! Get weight
-                                                            if (trim(proj%weightvars(iweight)).eq.'cumulative') then
-                                                                rho = 1d0
+                                                        ! One weight per cell and pixel, whatever the number of variables
+                                                        rho = rho*dx*weight/(bsphere%rmax-bsphere%rmin)
+                                                        proj_rho(ifilt,iweight,ix) = proj_rho(ifilt,iweight,ix)+rho
+                                                        projvarloop: do ivar=1,proj%nvars
+                                                            if (proj%use_rt) then
+                                                                map = proj%vars(ivar)%myfunction(amr,sim,rtinfo,proj%vars(ivar),bsphere,dx*sim%boxlen,xtemp&
+                                                                        & ,tempvar,tempson,trans_matrix, rt_var=temprt_var)
                                                             else
-                                                                    if (proj%use_rt) then
-                                                                        rho = proj%wvars(iweight)%myfunction(amr,sim,rtinfo,proj%wvars(iweight),bsphere,dx*sim%boxlen,xtemp&
-                                                                            & ,tempvar,tempson,trans_matrix, rt_var=temprt_var)
-                                                                    else
-                                                                        rho = proj%wvars(iweight)%myfunction(amr,sim,rtinfo,proj%wvars(iweight),bsphere,dx*sim%boxlen,xtemp&
-                                                                            & ,tempvar,tempson,trans_matrix)
-                                                                    end if
+                                                                map = proj%vars(ivar)%myfunction(amr,sim,rtinfo,proj%vars(ivar),bsphere,dx*sim%boxlen,xtemp&
+                                                                        & ,tempvar,tempson,trans_matrix)
                                                             end if
-                                                            proj_rho(ifilt,iweight,ix) = proj_rho(ifilt,iweight,ix)+rho*dx*sim%boxlen*weight/(bsphere%rmax-bsphere%rmin)
-                                                            proj%map(ifilt,ivar,iweight,1,ix) = proj%map(ifilt,ivar,iweight,1,ix)+map*rho*dx*weight/(bsphere%rmax-bsphere%rmin)
-                                                        end do
-                                                    end do projvarloop
+                                                            proj%map(ifilt,ivar,iweight,1,ix) = proj%map(ifilt,ivar,iweight,1,ix)+map*rho
+                                                        end do projvarloop
+                                                    end do weightvarloop
                                                 end do
                                             end if
                                         end do filterloop

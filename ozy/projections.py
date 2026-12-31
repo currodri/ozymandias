@@ -511,7 +511,7 @@ def do_projection(group,vars,weight=['gas/density','star/cumulative'],map_max_si
         print('At least one variable needs radiative transfer!')
 
     # Setup camera details for the requested POV (Point of View)
-    boxlen = obj.simulation.boxsize.to('code_length').d   
+    boxlen = 1 # code_length is the whole box
     if use_snapshot:
         group.position = obj.array(mycentre[0],mycentre[1])
         window = obj.quantity(window[0],window[1]).in_units('code_length').d

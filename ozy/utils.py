@@ -2007,7 +2007,9 @@ def get_code_bins(obj,var_type,var_name,nbins=100,logscale='log_even',
             scaletype = 'log_even'
         else:
             if linthresh == None:
-                linthresh = obj.quantity(plotting_def['linthresh'],plotting_def['units'])
+                # Without a threshold for the linear part, take a thousandth of the range
+                widest = max(abs(plotting_def['bin_min']),abs(plotting_def['bin_max']))
+                linthresh = obj.quantity(plotting_def.get('linthresh',1e-3*widest),plotting_def['units'])
             bin_edges,zero_index = symlog_bins(min_val,max_val,nbins,zero_eps=linthresh.to(code_units).d)
             scaletype = 'symlog'
             linthresh = linthresh.to(code_units).d

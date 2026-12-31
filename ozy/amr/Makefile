@@ -10,7 +10,9 @@ F90      = ifx
 PYTHON   = python
 
 RTPRE = 4
-UPRE = 4
+# Bytes per value of the hydro and gravity files: 8, or 4 for outputs in single
+# precision such as SPHINX (their info file starts with a line on U_precision)
+UPRE ?= 8
 
 #=======================================================================
 #                     additional flags
@@ -21,8 +23,8 @@ ifeq ($(F90),gfortran)
 	export FFLAGS += -mmacosx-version-min=26.0
     FPP      = gfortran -E
     FPP_F90FLAGS = -x f95-cpp-input -fPIC
-    F90FLAGS = -O0 -g -fbacktrace -fcheck=all -fPIC -cpp -ffree-line-length-256 -DIMASS -DRTPRE=${RTPRE} ${FFLAGS}
-    F90FLAGS = -Ofast -fPIC -cpp -ffree-line-length-256 -DIMASS -DRTPRE=$(RTPRE) ${FFLAGS}
+    F90FLAGS = -O0 -g -fbacktrace -fcheck=all -fPIC -cpp -ffree-line-length-256 -DIMASS -DRTPRE=${RTPRE} -DUPRE=${UPRE} ${FFLAGS}
+    F90FLAGS = -Ofast -fPIC -cpp -ffree-line-length-256 -DIMASS -DRTPRE=$(RTPRE) -DUPRE=${UPRE} ${FFLAGS}
     FCOMP    = gfortran
     LIBS     =
 endif
@@ -32,7 +34,7 @@ ifeq ($(F90),ifx)
 	FPP      	 = gfortran -E # gfortran f90wrap temp files only. not compilation
 	FPP_F90FLAGS = -x f95-cpp-input -fPIC
 	F90FLAGS 	 = -O3 -cpp -fp-model source -fPIC -DIMASS -DRTPRE=$(RTPRE) -DUPRE=$(UPRE) # use 1 and 0 for True and False
-	#F90FLAGS 	 = -O0 -check bounds -g -traceback -cpp -fpscomp logicals -fPIC -DIMASS -DRTPRE=$(RTPRE) # use 1 and 0 for True and False
+	#F90FLAGS 	 = -O0 -check bounds -g -traceback -cpp -fpscomp logicals -fPIC -DIMASS -DRTPRE=$(RTPRE) -DUPRE=${UPRE} # use 1 and 0 for True and False
     FCOMP    	 = intelem # for f2py
     LIBS =
 endif

@@ -83,6 +83,7 @@ module export_amr
         integer,dimension(:),allocatable :: son,tempson
         integer,dimension(:),allocatable :: ind_grid,ind_cell,ind_cell2
         integer ,dimension(:),allocatable::ind_nbor
+        logical,dimension(1,1:6) :: coarser
         logical,dimension(:),allocatable :: ref
 
         type(level),dimension(1:100) :: grid
@@ -356,7 +357,7 @@ module export_amr
                             allocate(ind_nbor(0:amr%twondim))
                             allocate(ind_cell2(1))
                             ind_cell2(1) = ind_cell(i)
-                            call getnbor(son,nbor,ind_cell2,ind_nbor,1)
+                            call getnbor(son,nbor,ind_cell2,ind_nbor,1,coarser)
                             deallocate(ind_cell2)
                             
                             allocate(tempvar(0:amr%twondim,sim%nvar))
@@ -364,12 +365,13 @@ module export_amr
                             do inbor=0,amr%twondim
                                 tempvar(inbor,:) = var(ind_nbor(inbor),:)
                                 tempson(inbor)       = son(ind_nbor(inbor))
+                                if (coarser(1,inbor)) tempson(inbor) = -1
                             end do
                             deallocate(ind_nbor)
                             tempvar(0,ivx:ivz) = vtmp
 
                             ! Check filter
-                            ok_filter = filter_cell(reg,chunk%filt,xtemp,dx,tempvar,&
+                            ok_filter = filter_cell(reg,chunk%filt,xtemp,dx*sim%boxlen,tempvar,&
                                                     &tempson,trans_matrix)
                             ok_cell_each= ok_cell.and..not.ref(i).and.ok_filter
                             if (ok_cell_each) then
@@ -384,7 +386,7 @@ module export_amr
                                     & iz<=grid(ilevel)%kmax) then
                                     amrvarloop: do ivar=1,chunk%nvars
                                         grid(ilevel)%map(ivar,ix,iy,iz) = chunk%vars(ivar)%myfunction(amr,sim,rtinfo,chunk%vars(ivar),&
-                                                                                            reg,dx,xtemp,tempvar,tempson,trans_matrix)
+                                                                                            reg,dx*sim%boxlen,xtemp,tempvar,tempson,trans_matrix)
                                     end do amrvarloop
                                 endif
                             endif
@@ -529,6 +531,7 @@ module export_amr
         integer,dimension(:),allocatable :: son,tempson
         integer,dimension(:),allocatable :: ind_grid,ind_cell,ind_cell2
         integer ,dimension(:),allocatable :: ind_nbor
+        logical,dimension(1,1:6) :: coarser
         logical,dimension(:),allocatable :: ref
         character(128),dimension(1) :: vname
         type(hydro_var),dimension(1) :: hvar
@@ -851,7 +854,7 @@ module export_amr
                             allocate(ind_cell2(1))
                             ind_cell2(1) = ind_cell(i)
                             allocate(ind_nbor(0:amr%twondim))
-                            call getnbor(son,nbor,ind_cell2,ind_nbor,1)
+                            call getnbor(son,nbor,ind_cell2,ind_nbor,1,coarser)
                             deallocate(ind_cell2)
                             allocate(tempvar(0:amr%twondim,sim%nvar))
                             allocate(tempson(0:amr%twondim))
@@ -859,16 +862,17 @@ module export_amr
                             do inbor=0,amr%twondim
                                 tempvar(inbor,:) = var(ind_nbor(inbor),:)
                                 tempson(inbor)       = son(ind_nbor(inbor))
+                                if (coarser(1,inbor)) tempson(inbor) = -1
                                 if (read_gravity) tempgrav_var(inbor,:) = grav_var(ind_nbor(inbor),:)
                             end do
                             deallocate(ind_nbor)
                             tempvar(0,ivx:ivz) = vtmp
 
                             if (read_gravity) then
-                                ok_filter = filter_cell(reg,filt,xtemp,dx,tempvar,tempson,&
+                                ok_filter = filter_cell(reg,filt,xtemp,dx*sim%boxlen,tempvar,tempson,&
                                                         &trans_matrix,tempgrav_var)
                             else
-                                ok_filter = filter_cell(reg,filt,xtemp,dx,tempvar,tempson,&
+                                ok_filter = filter_cell(reg,filt,xtemp,dx*sim%boxlen,tempvar,tempson,&
                                                         &trans_matrix)
                             end if
                             ok_cell_each= ok_cell.and..not.ref(i).and.ok_filter
@@ -876,10 +880,10 @@ module export_amr
                             if (ok_cell_each) then
                                 total_ncell = total_ncell + 1
                                 if (read_gravity) then
-                                    myval = hvar(1)%myfunction(amr,sim,rtinfo,hvar(1),reg,dx,xtemp,tempvar,&
+                                    myval = hvar(1)%myfunction(amr,sim,rtinfo,hvar(1),reg,dx*sim%boxlen,xtemp,tempvar,&
                                                             tempson,trans_matrix,tempgrav_var)
                                 else
-                                    myval = hvar(1)%myfunction(amr,sim,rtinfo,hvar(1),reg,dx,xtemp,tempvar,&
+                                    myval = hvar(1)%myfunction(amr,sim,rtinfo,hvar(1),reg,dx*sim%boxlen,xtemp,tempvar,&
                                                             tempson,trans_matrix)
                                 endif
                                 ! Position to kpc
