@@ -438,8 +438,8 @@ class Galaxy(Group):
         if verbose:
             print('Number of stellar particles in galaxy %s: %d,%d'%(self.ID,self.nstar,self.npart), flush=True)
         self.stellar_properties['age'] = self.obj.array(pdf_handler_to_stats(self.obj,'part',glob_attrs.result,1,1), 'Gyr')
-        self.sfr['10Myr'] = self.obj.quantity(glob_attrs.result.total[2,1,0,0],'Msun/yr')
-        self.sfr['100Myr'] = self.obj.quantity(glob_attrs.result.total[3,1,0,0],'Msun/yr')
+        self.sfr['10Myr'] = self.obj.quantity(glob_attrs.result.total[2,1,0,0],'code_mass/code_time').to('Msun/yr')
+        self.sfr['100Myr'] = self.obj.quantity(glob_attrs.result.total[3,1,0,0],'code_mass/code_time').to('Msun/yr')
         self.angular_mom['stellar'] = self.obj.array(np.array([glob_attrs.result.total[4,1,0,0],glob_attrs.result.total[5,1,0,0],glob_attrs.result.total[6,1,0,0]]),
                                                              'code_mass*code_length*code_velocity')
         if self.obj.simulation.physics['metallicity']:
@@ -579,7 +579,7 @@ class Galaxy(Group):
                     print('Mass in %s gas is %.5f'%(phase_names[i],self.mass['gas_'+phase_names[i]].to('Msun')), flush=True)
                 self.gas_density[phase_names[i]] = self.obj.array(pdf_handler_to_stats(self.obj,'gas',glob_attrs.result,1,i+1),'code_density')
                 self.temperature[phase_names[i]] = self.obj.array(pdf_handler_to_stats(self.obj,'gas',glob_attrs.result,2,i+1),'code_temperature')
-                self.angular_mom['gas_'+phase_names[i]] = self.obj.array(np.array([glob_attrs.result.total[3,0,0,0],
+                self.angular_mom['gas_'+phase_names[i]] = self.obj.array(np.array([glob_attrs.result.total[3,i+1,0,0],
                                                                                     glob_attrs.result.total[4,i+1,0,0],
                                                                                     glob_attrs.result.total[5,i+1,0,0]]),
                                                                         'code_mass*code_length*code_velocity')

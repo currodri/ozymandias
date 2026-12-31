@@ -377,12 +377,6 @@ module part_integrator
             ivz = partIDs%get('velocity_z')
         end if
 
-#ifndef IMASS
-        if (sim%eta_sn .eq. -1D0) then
-            write(*,*)': eta_sn=-1 and not IMASS --> should set this up!'
-            stop
-        end if
-#endif
 
         ! Compute rotation matrix
         trans_matrix = 0D0

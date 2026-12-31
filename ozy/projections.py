@@ -36,7 +36,7 @@ def ensure_healpix_compiled():
             "Recompile the extension with Healpix enabled (e.g. from ozy/visualisation: "
             "make USE_HEALPIX=1) to enable mollweide/healpix projections.")
 
-cartesian_basis = {'x':np.array([1.,0.,0.]),'y':np.array([0.,0.,1.]),'z':np.array([0.,0.,1.])}
+cartesian_basis = {'x':np.array([1.,0.,0.]),'y':np.array([0.,1.,0.]),'z':np.array([0.,0.,1.])}
 
 target_header = fits.Header.fromstring("""
 NAXIS   =                    2
@@ -1877,6 +1877,8 @@ def do_healpix_projection(group,vars,weight=['gas/density','star/age'],nside=32,
                           filter_conds=['none'],filter_name=['none'],use_neigh=False,myaxis=np.array([1.,0.,0.])):
     """Function which computes a 2D spherical projection of particular object using the HEALPix
         pixelisation scheme."""
+    raise NotImplementedError('HEALPix maps do not work in version 1: this function was never moved to the present '
+                              'variable names. Use version 3 (https://currodri.github.io/ozymandias/).')
     ensure_healpix_compiled()
     
     if not isinstance(weight,list):

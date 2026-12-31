@@ -365,12 +365,6 @@ module part_profiles
                 allocate(nparttoto(1:prof_data%nfilter))
                 nparttoto = 0
 
-#ifndef IMASS
-                if (sim%eta_sn .eq. -1D0) then
-                    write(*,*)': eta_sn=-1 and not IMASS --> should set this up!'
-                    stop
-                end if
-#endif
                 ! If tagged particles file exists, read and allocate array
                 if (present(tag_file)) then
                     open(unit=58,file=TRIM(tag_file),status='old',form='formatted')

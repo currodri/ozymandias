@@ -116,7 +116,7 @@ module export_part
             ! If the user provides their own particle dictionary,
             ! use that one instead of the automatic from the
             ! particle_file_descriptor.txt (RAMSES)
-            if (part_dict%get('imass').eq.0) then
+            if (part_dict%get('initial_mass').eq.0) then
                 have_imass = .false.
             else
                 have_imass = .true.
@@ -151,7 +151,7 @@ module export_part
         else
             ! If the user does not provide a dictionary, we just use the one
             ! from the particle_file_descriptor.txt (RAMSES)
-            if (partIDs%get('imass').eq.0) then
+            if (partIDs%get('initial_mass').eq.0) then
                 have_imass = .false.
             else
                 have_imass = .true.
@@ -167,12 +167,6 @@ module export_part
             ivz = partIDs%get('velocity_z')
         end if
 
-#ifndef IMASS
-        if (sim%eta_sn .eq. -1D0) then
-            write(*,*)': eta_sn=-1 and not IMASS --> should set this up!'
-            stop
-        end if
-#endif
 
         ! Cosmological model
         if (sim%aexp.eq.1.and.sim%h0.eq.1)sim%cosmo=.false.
@@ -294,9 +288,9 @@ module export_part
                     part%v = part%v * (sim%unit_v*cm2km)
                     ! Initial mass in Msun
                     if (have_imass) then
-                        part%imass = part_data_d(partIDs%get('imass'),i)
+                        part%imass = part_data_d(partIDs%get('initial_mass'),i)
                     else
-                        part%imass = part_data_d(partIDs%get('mass'),i) / (1d0 - sim%eta_sn)
+                        part%imass = part_data_d(partIDs%get('mass'),i) / (1d0 - max(sim%eta_sn,0d0))
                     end if
                     part%imass = part%imass * (sim%unit_m*g2msun)
                     ! Particle metallicity
@@ -611,12 +605,6 @@ module export_part
         call get_cpu_map(reg)
         if (verbose) write(*,*)'ncpu_read:',amr%ncpu_read
 
-#ifndef IMASS
-        if (sim%eta_sn .eq. -1D0) then
-            write(*,*)': eta_sn=-1 and not IMASS --> should set this up!'
-            stop
-        end if
-#endif
 
         ! Cosmological model
         if (sim%aexp.eq.1.and.sim%h0.eq.1)sim%cosmo=.false.
@@ -634,7 +622,7 @@ module export_part
             ! If the user provides their own particle dictionary,
             ! use that one instead of the automatic from the
             ! particle_file_descriptor.txt (RAMSES)
-            if (part_dict%get('imass').eq.0) then
+            if (part_dict%get('initial_mass').eq.0) then
                 have_imass = .false.
             else
                 have_imass = .true.
@@ -669,7 +657,7 @@ module export_part
         else
             ! If the user does not provide a dictionary, we just use the one
             ! from the particle_file_descriptor.txt (RAMSES)
-            if (partIDs%get('imass').eq.0) then
+            if (partIDs%get('initial_mass').eq.0) then
                 have_imass = .false.
             else
                 have_imass = .true.
@@ -798,9 +786,9 @@ module export_part
                     part%v = part%v * (sim%unit_v*cm2km)
                     ! Initial mass in Msun
                     if (have_imass) then
-                        part%imass = part_data_d(partIDs%get('imass'),i)
+                        part%imass = part_data_d(partIDs%get('initial_mass'),i)
                     else
-                        part%imass = part_data_d(partIDs%get('mass'),i) / (1d0 - sim%eta_sn)
+                        part%imass = part_data_d(partIDs%get('mass'),i) / (1d0 - max(sim%eta_sn,0d0))
                     end if
                     part%imass = part%imass * (sim%unit_m*g2msun)
                     ! Particle metallicity

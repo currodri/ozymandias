@@ -1737,6 +1737,24 @@ module part_commons
 
     end function birth_date
 
+    function initial_mass(my_sim,pvar,part_var_d,age)
+        ! Mass of a star when it formed. Outputs without that column only have the
+        ! present mass, from which supernovae took a fraction eta_sn after 10 Myr.
+        implicit none
+        type(sim_info),intent(in) :: my_sim
+        type(part_var),intent(in) :: pvar
+        real(dbl),dimension(1:my_sim%nvar_part_d),intent(in) :: part_var_d
+        real(dbl),intent(in) :: age ! in Gyr
+        real(dbl) :: initial_mass
+
+        if (pvar%ids(3) > 0) then
+            initial_mass = part_var_d(pvar%ids(3))
+        else
+            initial_mass = part_var_d(pvar%ids(2))
+            if (age > 1d-2 .and. my_sim%eta_sn > 0d0) initial_mass = initial_mass / (1d0 - my_sim%eta_sn)
+        end if
+    end function initial_mass
+
     function sfr(my_amr,my_sim,pvar,reg,dx,part_var_d,part_var_i,part_var_b)
         implicit none
         type(amr_info),intent(in) :: my_amr
@@ -1755,7 +1773,7 @@ module part_commons
         real(dbl) :: sfr
         real(dbl) :: t,birth_date
         integer :: iii
-        real(dbl) :: sfrind,current_age_univ,m
+        real(dbl) :: sfrind,current_age_univ
 
         sfr = 0d0
 
@@ -1767,12 +1785,6 @@ module part_commons
         ! 1. Get the indicator desired (timescale over which SFR is averaged)
         sfrind = pvar%num_suffix
 
-        ! Get the initial mass of the stellar particle
-#ifdef IMASS
-        m = part_var_d(pvar%ids(2))
-#else
-        m = part_var_d(pvar%ids(2)) / (1d0 - my_sim%eta_sn)
-#endif
 
         ! 2. Get the particle birth date
         if (my_sim%cosmo) then
@@ -1796,7 +1808,7 @@ module part_commons
             birth_date = (my_sim%time_tot+t)/(my_sim%h0*1d5/3.08d24)/(365.*24.*3600.*1d9)
             ! 3. If the particle is older than the indicator, the SFR is zero
             if (birth_date >= (current_age_univ - sfrind)) then
-                sfr = part_var_d(pvar%ids(2))
+                sfr = initial_mass(my_sim,pvar,part_var_d,current_age_univ-birth_date) / (sfrind * (365.*24.*3600.*1d9) / my_sim%unit_t)
             else
                 sfr = 0d0
             end if
@@ -1805,7 +1817,7 @@ module part_commons
             current_age_univ = my_sim%time_simu*my_sim%unit_t/(365.*24.*3600.*1d9)
             ! 3. If the particle is older than the indicator, the SFR is zero
             if (birth_date >= (current_age_univ - sfrind)) then
-                sfr = part_var_d(pvar%ids(2))
+                sfr = initial_mass(my_sim,pvar,part_var_d,current_age_univ-birth_date) / (sfrind * (365.*24.*3600.*1d9) / my_sim%unit_t)
             else
                 sfr = 0d0
             end if
@@ -1830,7 +1842,7 @@ module part_commons
         real(dbl) :: sfr_surface
         real(dbl) :: t,birth_date
         integer :: iii
-        real(dbl) :: sfrind,current_age_univ,m
+        real(dbl) :: sfrind,current_age_univ
 
         sfr_surface = 0d0
 
@@ -1842,12 +1854,6 @@ module part_commons
         ! 1. Get the indicator desired (timescale over which SFR is averaged)
         sfrind = pvar%num_suffix
     
-        ! Get the initial mass of the stellar particle
-#ifdef IMASS
-        m = part_var_d(pvar%ids(2))
-#else
-        m = part_var_d(pvar%ids(2)) / (1d0 - my_sim%eta_sn)
-#endif
 
         ! 2. Get the particle birth date
         if (my_sim%cosmo) then
@@ -1871,7 +1877,7 @@ module part_commons
             birth_date = (my_sim%time_tot+t)/(my_sim%h0*1d5/3.08d24)/(365.*24.*3600.*1d9)
             ! 3. If the particle is older than the indicator, the SFR is zero
             if (birth_date >= (current_age_univ - sfrind)) then
-                sfr_surface = part_var_d(pvar%ids(2)) / (dx%x*dx%y) / (sfrind * (365.*24.*3600.*1d9) / my_sim%unit_t)
+                sfr_surface = initial_mass(my_sim,pvar,part_var_d,current_age_univ-birth_date) / (dx%x*dx%y) / (sfrind * (365.*24.*3600.*1d9) / my_sim%unit_t)
             else
                 sfr_surface = 0d0
             end if
@@ -1880,7 +1886,7 @@ module part_commons
             current_age_univ = my_sim%time_simu*my_sim%unit_t/(365.*24.*3600.*1d9)
             ! 3. If the particle is older than the indicator, the SFR is zero
             if (birth_date >= (current_age_univ - sfrind)) then
-                sfr_surface = part_var_d(pvar%ids(2)) / (dx%x*dx%y) / (sfrind * (365.*24.*3600.*1d9) / my_sim%unit_t)
+                sfr_surface = initial_mass(my_sim,pvar,part_var_d,current_age_univ-birth_date) / (dx%x*dx%y) / (sfrind * (365.*24.*3600.*1d9) / my_sim%unit_t)
             else
                 sfr_surface = 0d0
             end if
@@ -1905,7 +1911,7 @@ module part_commons
         real(dbl) :: sfr_density
         real(dbl) :: t,birth_date
         integer :: iii
-        real(dbl) :: sfrind,current_age_univ,m
+        real(dbl) :: sfrind,current_age_univ
 
         sfr_density = 0d0
 
@@ -1917,12 +1923,6 @@ module part_commons
         ! 1. Get the indicator desired (timescale over which SFR is averaged)
         sfrind = pvar%num_suffix
 
-        ! Get the initial mass of the stellar particle
-#ifdef IMASS
-        m = part_var_d(pvar%ids(2))
-#else
-        m = part_var_d(pvar%ids(2)) / (1d0 - my_sim%eta_sn)
-#endif
 
         ! 2. Get the particle birth date
         if (my_sim%cosmo) then
@@ -1946,7 +1946,7 @@ module part_commons
             birth_date = (my_sim%time_tot+t)/(my_sim%h0*1d5/3.08d24)/(365.*24.*3600.*1d9)
             ! 3. If the particle is older than the indicator, the SFR is zero
             if (birth_date >= (current_age_univ - sfrind)) then
-                sfr_density = part_var_d(pvar%ids(2)) / (dx%x*dx%y*dx%z) / sfrind
+                sfr_density = initial_mass(my_sim,pvar,part_var_d,current_age_univ-birth_date) / (dx%x*dx%y*dx%z) / sfrind
             else
                 sfr_density = 0d0
             end if
@@ -1955,7 +1955,7 @@ module part_commons
             current_age_univ = my_sim%time_simu*my_sim%unit_t/(365.*24.*3600.*1d9)
             ! 3. If the particle is older than the indicator, the SFR is zero
             if (birth_date >= (current_age_univ - sfrind)) then
-                sfr_density = part_var_d(pvar%ids(2)) / (dx%x*dx%y*dx%z) / sfrind
+                sfr_density = initial_mass(my_sim,pvar,part_var_d,current_age_univ-birth_date) / (dx%x*dx%y*dx%z) / sfrind
             else
                 sfr_density = 0d0
             end if
@@ -2003,16 +2003,14 @@ module part_commons
             pvar%type = 'derived'
             pvar%name = varname
             pvar%vartype = 1
-            allocate(pvar%ids(2))
-            allocate(pvar%vtypes(2))
+            allocate(pvar%ids(3))
+            allocate(pvar%vtypes(3))
             pvar%ids(1) = vardict%get('birth_time')
             pvar%vtypes(1) = 1
-#ifdef IMASS
-            pvar%ids(2) = vardict%get('initial_mass')
-#else
             pvar%ids(2) = vardict%get('mass')
-#endif
             pvar%vtypes(2) = 1
+            pvar%ids(3) = vardict%get('initial_mass') ! 0 for outputs that do not store it
+            pvar%vtypes(3) = 1
             pvar%myfunction_d => sfr
             pvar%num_suffix = dble(get_numeric_suffix(varname))/1D3
         case('sfr_surface')
@@ -2020,16 +2018,14 @@ module part_commons
             pvar%type = 'derived'
             pvar%name = varname
             pvar%vartype = 1
-            allocate(pvar%ids(2))
-            allocate(pvar%vtypes(2))
+            allocate(pvar%ids(3))
+            allocate(pvar%vtypes(3))
             pvar%ids(1) = vardict%get('birth_time')
             pvar%vtypes(1) = 1
-#ifdef IMASS
-            pvar%ids(2) = vardict%get('initial_mass')
-#else
             pvar%ids(2) = vardict%get('mass')
-#endif
             pvar%vtypes(2) = 1
+            pvar%ids(3) = vardict%get('initial_mass') ! 0 for outputs that do not store it
+            pvar%vtypes(3) = 1
             pvar%myfunction_d => sfr_surface
             pvar%num_suffix = dble(get_numeric_suffix(varname))/1D3
         case('sfr_density')
@@ -2037,16 +2033,14 @@ module part_commons
             pvar%type = 'derived'
             pvar%name = varname
             pvar%vartype = 1
-            allocate(pvar%ids(2))
-            allocate(pvar%vtypes(2))
+            allocate(pvar%ids(3))
+            allocate(pvar%vtypes(3))
             pvar%ids(1) = vardict%get('birth_time')
             pvar%vtypes(1) = 1
-#ifdef IMASS
-            pvar%ids(2) = vardict%get('initial_mass')
-#else
             pvar%ids(2) = vardict%get('mass')
-#endif
             pvar%vtypes(2) = 1
+            pvar%ids(3) = vardict%get('initial_mass') ! 0 for outputs that do not store it
+            pvar%vtypes(3) = 1
             pvar%myfunction_d => sfr_density
             pvar%num_suffix = dble(get_numeric_suffix(varname))/1D3
         case default

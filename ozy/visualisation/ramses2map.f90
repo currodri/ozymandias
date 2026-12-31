@@ -2009,12 +2009,6 @@ module maps
             real(dbl),dimension(:,:),allocatable :: x,v
     
             npartsub = 0
-#ifndef IMASS
-            if (sim%eta_sn .eq. -1D0) then
-                if (verbose) write(*,*)': eta_sn=-1 and not IMASS --> should set this up!'
-                stop
-            end if
-#endif
     
             ! If tagged particles file exists, read and allocate array
             if (present(tag_file)) then

@@ -116,7 +116,7 @@ class Snapshot(object):
         registry.add("code_magnetic_standard", base_value=np.sqrt(4*np.pi)*magnetic_unit, 
                     dimensions=magnetic_field_cgs)
         # Code energy density
-        registry.add("code_energy_density", base_value=magnetic_unit**2, 
+        registry.add("code_energy_density", base_value=pressure_unit, 
                     dimensions=mass/(length*time**2))
         # Code temperature
         registry.add("code_temperature", base_value=temperature_unit, dimensions=temperature)

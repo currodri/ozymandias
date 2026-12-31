@@ -659,7 +659,15 @@ module io_ramses
                 read(111,*,iostat=status)newID,newVar,newType
                 if (status /= 0) exit
                 sim%nvar_part = sim%nvar_part + 1
-                
+                ! RAMSES and this library name a few columns differently
+                select case (trim(newVar))
+                case ('position_x'); newVar = 'x'
+                case ('position_y'); newVar = 'y'
+                case ('position_z'); newVar = 'z'
+                case ('identity');   newVar = 'id'
+                case ('levelp');     newVar = 'level'
+                end select
+
                 if (trim(newType) .eq. 'd') then
                     TypeID = 1
                     idx_d = idx_d + 1
@@ -1056,12 +1064,14 @@ module io_ramses
                 if (param=='eta_sn') then
                     ipos = index(line,'=')
                     jpos = index(line,'!')
-                    read(line(ipos+1:jpos-1),'(F10.0)')pvalue
+                    if (jpos.eq.0) jpos = len_trim(line)+1 ! no comment after the value
+                    read(line(ipos+1:jpos-1),*)pvalue
                     sim%eta_sn = pvalue
                     if (verbose) write(*,*)': Found eta_sn=',sim%eta_sn
                     exit
                 end if
             end do
+            close(15)
         else
             if (verbose) write(*,'(": Namelist not found: eta_sn set to 0.2")')
             sim%eta_sn = 2D-1
@@ -1196,10 +1206,7 @@ module io_ramses
         endif
         close(10)
 
-#ifndef IMASS
-#warning: I am compiling without IMASS
         call get_eta_sn(repository)
-#endif
         sim%redshift = 1.0d0/sim%aexp - 1.0d0                          ! Current redshift
         sim%T2 = mHydrogen / kBoltzmann * ((sim%unit_l/sim%unit_t)**2) ! Temperature conversion factor
         sim%nH = XH / mHydrogen * sim%unit_d                           ! nH conversion factor
@@ -1524,7 +1531,8 @@ module io_ramses
                 if (param=='Dcr') then
                     ipos = index(line,'=')
                     jpos = index(line,'!')
-                    read(line(ipos+1:jpos-1),'(F10.0)')pvalue
+                    if (jpos.eq.0) jpos = len_trim(line)+1 ! no comment after the value
+                    read(line(ipos+1:jpos-1),*)pvalue
                     sim%Dcr = pvalue
                     if (verbose) write(*,*)': Found Dcr=',sim%Dcr
                     exit

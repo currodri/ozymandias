@@ -2255,7 +2255,7 @@ star_variables = dict(
                             'vmax':90,
                             'vmin_galaxy':3e-4,
                             'vmax_galaxy':90,
-                            'code_units':'code_mass/Gyr/code_length**3',
+                            'code_units':'code_mass/Gyr/ramses_length**3',
                             'neighbour':False,
                             'symlog':False
         },

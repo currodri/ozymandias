@@ -5,6 +5,8 @@ from .HaloMaker_utils import hmCatalogue,galaxyCatalogue
 from hutils import py_halo_utils as phu
 from tuitls import py_tree_ios as pti
 
+OZYPATH = os.path.dirname(os.path.abspath(__file__))
+
 class TreeMaker(object):
     def __init__(self, RunDir, BricksDir=None, HaloDir='Halos'):
         self.RunDir = RunDir
