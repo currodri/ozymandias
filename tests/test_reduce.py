@@ -419,3 +419,36 @@ def test_flux_directions_add_up(ds):
                 dict(radius=0.1, thickness=1)):  # fmt: skip
         with pytest.raises(ValueError):
             cells.flux("density", **bad)
+
+
+def test_views_refuse_a_total_per_cell_as_weight(ds, flat):
+    """A mass would count the size of each cell twice."""
+    for table in (ds.cells(), flat.cells()):
+        for weight in ("density * volume", "volume", "pressure * volume"):
+            with pytest.raises(ValueError, match="total per cell"):
+                table.project("pressure", weight=weight)
+            with pytest.raises(ValueError, match="total per cell"):
+                table.grid("pressure", weight=weight, resolution=8)
+    with pytest.raises(ValueError, match="total per cell"):
+        ds.cells().trace(oz.Healpix(2), "pressure", weight="density * volume")
+    ds.particles().project("mass", weight="mass")  # particles have no size
+
+
+def test_mean_by_mass_is_the_same_in_a_map_and_a_table(ds):
+    cells = ds.cells()
+    m = cells.project("pressure", weight="density", los=[1, 2, 3], width=1.8 * ds.meta.width[0])
+    mean = np.nansum(m.data["pressure"] * m.weights) / m.weights.sum()
+    assert mean == pytest.approx(float(cells.mean("pressure", "density * volume").v), rel=1e-12)
+
+
+@pytest.mark.parametrize("log", [False, True])
+@pytest.mark.parametrize("spread", [0, 1e-16, 3e-16, 1e-15, 1e-14, 1e-13, 1e-11, 1e-6])
+@pytest.mark.parametrize("size", [1.8e6, 1.0, 3e-24, 1.4e33])
+def test_automatic_limits_keep_nearly_equal_values(ds, spread, size, log):
+    rng = np.random.default_rng(1)
+    noise = 1 + spread * rng.random(len(ds.cells()))
+    ds.field("flat", units="", replace=True)(lambda d: size * noise)
+    cells = ds.cells()
+    for bins in (1, 20, 300):
+        assert cells.histogram("flat", bins=bins, log=log).values.v.sum() == len(cells)
+        assert cells.profile("flat", "density", bins=bins, log=log).count.sum() == len(cells)

@@ -134,7 +134,7 @@ def _window(table, center, width, resolution, level):
 
 
 def grid(table, fields, weight=None, center=None, width=None, resolution=None, level=None, threads=None):
-    from .maps import _names
+    from .maps import _names, weights_of
 
     meta = table.ds.meta
     ndim = meta.ndim
@@ -142,7 +142,7 @@ def grid(table, fields, weight=None, center=None, width=None, resolution=None, l
     cells = hasattr(table, "is_mesh")
     corner, px, shape = _window(table, center, width, resolution, level)
     size = table.raw("volume") if cells else np.ones(len(table))
-    base = size if weight is None else size * table.column(weight)[0]
+    base = size if weight is None else size * weights_of(table, weight)
     columns, units = zip(*[table.column(f) for f in fields], strict=True)
     # Sums per pixel: the fields, the weight, and the volume if that is something else.
     apart = cells and weight is not None

@@ -411,7 +411,7 @@ def test_snapshots(tmp_path):
 
     def view(ds):
         calls.append(ds)
-        return ds.cells().project("density", weight="volume", resolution=16)
+        return ds.cells().project("density", weight="density", resolution=16)
 
     s = Snapshots(tmp_path / "output_*", view)
     assert s.numbers == [1, 2]

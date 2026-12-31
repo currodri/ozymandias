@@ -8,6 +8,7 @@ import unyt
 from .. import gpu
 from ..gpu.march import CHANNELS, LIGHT
 from ..parallel import num_threads, thread_map
+from ..reduce.maps import weights_of
 from . import kernels
 from .cameras import Lines
 
@@ -170,7 +171,7 @@ def trace(table, camera, fields, weight=None, operation="integral", per_solid_an
     fields = _names(fields)
     aim = camera.aim(table)
     columns, units = zip(*[table.column(f) for f in fields], strict=True)
-    weights = np.ones(len(table)) if weight is None else table.column(weight)[0]
+    weights = np.ones(len(table)) if weight is None else weights_of(table, weight)
     values = np.empty((len(table), len(fields) + 1))
     for q, c in enumerate(columns):
         values[:, q] = c if weight is None else c * weights

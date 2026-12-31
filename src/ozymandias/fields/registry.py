@@ -10,15 +10,16 @@ import numpy as np
 from .compiler import ExpressionError, Program, Translator, Value, literal
 from .dimensions import NONE, System, UnitError, multiply
 
-# Physical constants available by name unless a field or parameter uses the name.
+# Physical constants available by name unless a field or parameter uses the name: CODATA 2022, in SI.
+# Those of unyt 3.2 are older; its proton mass differs by 7e-7.
 CONSTANTS = {
-    "k_B": ("kb", "J/K"),
-    "m_p": ("mp", "kg"),
-    "m_e": ("me", "kg"),
-    "G": ("G", "m**3/kg/s**2"),
-    "c_light": ("clight", "m/s"),
-    "h_planck": ("hmks", "J*s"),
-    "sigma_SB": ("sigma_sb_mks", "W/m**2/K**4"),
+    "k_B": (1.380649e-23, "J/K"),
+    "m_p": (1.67262192595e-27, "kg"),
+    "m_e": (9.1093837139e-31, "kg"),
+    "G": (6.67430e-11, "m**3/kg/s**2"),
+    "c_light": (299792458.0, "m/s"),
+    "h_planck": (6.62607015e-34, "J*s"),
+    "sigma_SB": (5.6703744191844e-8, "W/m**2/K**4"),
 }
 GEOMETRY = {"level", "dx", "volume", "x", "y", "z", "position"}
 FRAME = {"offset", "radius", "rhat", "axis", "bulk_velocity"}
@@ -246,11 +247,9 @@ class Scope:
         if name == "pi":
             return Value((repr(np.pi),), number=np.pi)
         if name in CONSTANTS:
-            from unyt import physical_constants
-
-            attribute, unit = CONSTANTS[name]
+            number, unit = CONSTANTS[name]
             factor, dim = self.fields.system.factor(unit)
-            number = float(getattr(physical_constants, attribute).to_value(unit)) * factor
+            number = number * factor
             return Value((repr(number),), dim, number=number)
         user = f"needed by {self.item.name!r}: " if self.item.name else ""
         raise MissingField(

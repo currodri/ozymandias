@@ -82,8 +82,9 @@ def _edges(table, name, values, unit, bins, limits, log):
         if len(good) == 0:
             raise ValueError(f"{name!r} has no {'positive ' if log else ''}values to bin")
         low, high = float(good.min()), float(good.max())
-        if low == high:
-            low, high = (low / 2, high * 2) if log else (low - 0.5, high + 0.5)
+        if np.any(np.diff(_spaced(low, high, int(bins), log)) <= 0):  # equal but for rounding
+            pad = 0.5 if abs(low) < 1e9 else 0.5 * abs(low)  # beyond that, 0.5 is lost in rounding
+            low, high = (low / 2, high * 2) if log else (low - pad, high + pad)
     else:
         if len(limits) == 3 or (len(limits) == 2 and isinstance(limits[1], str)):
             limits, text = (limits[:2], limits[2]) if len(limits) == 3 else limits
@@ -91,12 +92,20 @@ def _edges(table, name, values, unit, bins, limits, log):
         low, high = (float(v) for v in limits)
     if not low < high or (log and low <= 0):
         raise ValueError(f"invalid limits {low}, {high} for {name!r}")
+    edges = _spaced(low, high, int(bins), log)
+    if np.any(np.diff(edges) <= 0):
+        raise ValueError(f"{low} and {high} are too close for {bins} bins in {name!r}")
+    # The direct formula for the bin number needs bins much wider than rounding errors.
+    a, b = (np.log10(low), np.log10(high)) if log else (low, high)
+    return edges, bool((b - a) / int(bins) > 1e-12 * max(abs(a), abs(b), 1.0 if log else 0.0))
+
+
+def _spaced(low, high, bins, log):
     if log:
-        edges = np.logspace(np.log10(low), np.log10(high), int(bins) + 1)
+        edges = np.logspace(np.log10(low), np.log10(high), bins + 1)
         edges[0], edges[-1] = low, high
-    else:
-        edges = np.linspace(low, high, int(bins) + 1)
-    return edges, True
+        return edges
+    return np.linspace(low, high, bins + 1)
 
 
 def _index(table, name, bins, limits, log):

@@ -124,6 +124,22 @@ def _names(fields):
     return fields
 
 
+def weights_of(table, weight):
+    """Numbers of a weight for views, which already count the size of every cell."""
+    values, unit = table.column(weight)
+    if hasattr(table, "is_mesh"):
+        unit = unyt.Unit(unit, registry=table.ds.units)
+        for per_volume in ("dimensionless", "code_density", "code_pressure"):
+            whole = unyt.Unit(f"{per_volume}*code_length**{table.ds.meta.ndim}", registry=table.ds.units)
+            if unit.dimensions == whole.dimensions:
+                raise ValueError(
+                    f"{weight!r} is a total per cell, and maps, grids and rays already multiply by the size "
+                    "of each cell, so large cells would count twice; for a mean by mass use "
+                    "weight='density', and in general a quantity per volume"
+                )
+    return values
+
+
 def _threads(table, threads, bytes_per_copy, rows):
     """Number of threads, limited by the work and by the memory of their private results."""
     count = num_threads(threads or table.threads)
@@ -353,7 +369,7 @@ def project(table, fields, weight=None, los="z", up=None, width=None, resolution
             raise ValueError("depth must be positive")
     columns, units = zip(*[table.column(f) for f in fields], strict=True)
     size = table.raw("volume") if cells else np.ones(len(table))
-    base = size if weight is None else size * table.column(weight)[0]
+    base = size if weight is None else size * weights_of(table, weight)
     total = np.empty((len(table), len(fields) + 1))
     for q, values in enumerate(columns):
         total[:, q] = values * base

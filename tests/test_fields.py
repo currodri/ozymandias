@@ -14,7 +14,10 @@ from synthetic import Spec, write_ramses
 import ozymandias as oz
 from ozymandias.fields.compiler import ExpressionError
 from ozymandias.fields.dimensions import UnitError
-from ozymandias.fields.registry import MissingField
+from ozymandias.fields.registry import CONSTANTS, MissingField
+
+M_P = unyt.unyt_quantity(CONSTANTS["m_p"][0], "kg")
+K_B = unyt.unyt_quantity(CONSTANTS["k_B"][0], "J/K")
 
 RECIPES = Path(__file__).parents[1] / "recipes"
 FIELDS = ["density", "velocity_x", "velocity_y", "velocity_z", "B_x_left", "B_y_left", "B_z_left"]
@@ -84,7 +87,7 @@ def test_units_are_converted(ds):
     ds.define("mass", "density * volume", "Msun")
     cells = ds.cells()
     p, rho, v = cells["pressure"], cells["density"], cells["volume"]
-    want = (p / rho * 0.6 * unyt.mp / unyt.kb).to_value("K")
+    want = (p / rho * 0.6 * M_P / K_B).to_value("K")
     np.testing.assert_allclose(cells["temperature"].to_value("K"), want, rtol=1e-12)
     np.testing.assert_allclose(cells["mass"].to_value("g"), (rho * v).to_value("g"), rtol=1e-12)
     assert str(cells["mass"].units) == "Msun"
@@ -348,7 +351,7 @@ def test_v1_variables_can_be_rebuilt_on_real_data(tmp_path):
     ds = oz.load(path, fields=file, config=config)
     c = ds.cells()
     rho = c["density"]
-    t = (c["pressure"] / rho * unyt.mp / unyt.kb * 4 / 6.8).to_value("K")
+    t = (c["pressure"] / rho * M_P / K_B * 4 / 6.8).to_value("K")
     np.testing.assert_allclose(c["temperature"], t, rtol=1e-12)
     want = (3 * c["non_thermal_pressure_01"] * c["volume"]).to_value("erg")
     np.testing.assert_allclose(c["cr_energy"], want, rtol=1e-12)
@@ -380,8 +383,8 @@ def test_cooling_recipe(tmp_path):
     names = ["density", "pressure", "metallicity"]
     path = write_ramses(tmp_path, Spec(fields=names, units=(3e21, 1e-27, 3e14)))[0]
     cells = oz.load(path, fields=tmp_path / "cooling.toml").cells()
-    n_h = 0.76 * cells["density"].to_value("g/cm**3") / unyt.mp.to_value("g")
-    t = (cells["pressure"] / cells["density"] * unyt.mp / unyt.kb).to_value("K")
+    n_h = 0.76 * cells["density"].to_value("g/cm**3") / M_P.to_value("g")
+    t = (cells["pressure"] / cells["density"] * M_P / K_B).to_value("K")
     slope = 0.1 * np.log10(n_h) + 0.2 * np.log10(t)
     want = n_h**2 * 10**slope * (1e-25 + cells.raw("metallicity") / 0.02 * 1e-21 - 1e-24)
     np.testing.assert_allclose(cells["net_cooling_rate"].v, want, rtol=1e-9)
@@ -398,3 +401,13 @@ def test_force_recipe(tmp_path):
     pull = np.sum(cells.eval("gravity").v * rhat, axis=1)
     want = np.sum(slope * rhat, axis=1) / cells.raw("density") / pull
     np.testing.assert_allclose(cells["pressure_support"].v, want, rtol=1e-9)
+
+
+def test_constants_are_up_to_date(ds):
+    from scipy import constants
+
+    names = dict(k_B="k", m_p="m_p", m_e="m_e", G="G", c_light="c", h_planck="h", sigma_SB="sigma")
+    for ours, (number, _) in CONSTANTS.items():
+        assert number == pytest.approx(getattr(constants, names[ours]), rel=1e-8), ours
+    t = ds.cells().eval("m_p / m_p * m_p", "g")
+    assert np.allclose(np.unique(t.v), 1.67262192595e-24, rtol=1e-12)

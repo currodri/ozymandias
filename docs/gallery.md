@@ -49,7 +49,7 @@ picture(s["level"], s.extent_in("kpc"), "level", cmap=plt.get_cmap("viridis", 4)
 ## Streamlines over a map
 
 ```{code-cell} python
-m = gas.project(["n_H", "velocity_x", "velocity_y"], weight="mass", los="z", width=(22, "kpc"), resolution=300)
+m = gas.project(["n_H", "velocity_x", "velocity_y"], weight="density", los="z", width=(22, "kpc"), resolution=300)
 picture(m["n_H"].d, m.extent_in("kpc"), "mean density [cm$^{-3}$]", cmap="magma", norm=LogNorm(0.01, 10))
 left, right, bottom, top = m.extent_in("kpc")
 x, y = np.linspace(left, right, 300), np.linspace(bottom, top, 300)

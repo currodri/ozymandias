@@ -13,7 +13,7 @@ Each cell is shared among the pixels it overlaps in proportion to the volume in 
 `nansum(g.data["density"] * g.filled) * g.pixel**3`. `filled` is the share of each pixel covered by cells; pixels without any
 are NaN. Particles count as clouds one pixel wide. It works in 1D and 2D too, and results can go in a `Store`.
 
-Cells are chosen by their centre, so the edge of a region is ragged. For a grid without gaps, load more than you need
+Cells are chosen by their centre, so the edge of a region is ragged, and what sticks out of the grid is left out. For a grid without gaps, load more than you need
 (`ds.cells(region, overlap=True)`) and give `center` and `width`.
 
 ## Files for other programs

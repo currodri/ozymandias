@@ -14,6 +14,9 @@ plt.imshow(m["speed"].to("km/s"), origin="lower", extent=m.extent_in("kpc"))
 
 - Without `weight`: the integral along the line of sight for 3D cells, the pixel mean for 2D
   cells, the sum per area for particles. With `weight`: the weighted mean. Pixels without data are NaN.
+- Weights of cells are quantities per volume, because a map already counts the size of each cell: a mean by mass is
+  `weight="density"`. A total such as `density * volume` is refused. Histograms and profiles are the opposite: there
+  each cell is one entry, and a mean by mass is `weight="density * volume"`.
 - `los` points towards the observer: a vector, `"x"`, `"y"`, `"z"`, or `"faceon"` / `"edgeon"`
   relative to the frame axis. `up` sets the roll. Images are `(ny, nx)` with y upwards.
 - `depth` keeps a slab of that thickness around the centre, cutting cells exactly.
@@ -48,8 +51,9 @@ p = gas.profile(
 p["speed"], p.std["speed"], p.quantiles["speed"], p.count
 ```
 
-Any number of axes works. Bins follow `numpy.histogram`: the last includes its upper edge. Default profile
-weights are the volume for cells and 1 for particles. Empty bins are NaN.
+Any number of axes works. Bins follow `numpy.histogram`: the last includes its upper edge. With `log=True`,
+values of zero or less fall outside, so a sum over the bins can be less than the total. Default profile weights are the
+volume for cells and 1 for particles. Empty bins are NaN.
 `gas.sum(field)` and `gas.mean(field, weight)` give totals.
 
 ## Fluxes

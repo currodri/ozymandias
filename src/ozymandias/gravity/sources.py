@@ -1,7 +1,8 @@
 """Gravity of chosen masses, through pytreegrav."""
 
 import numpy as np
-import unyt
+
+from ..fields.registry import CONSTANTS
 
 # Softening radius, in cell sizes, at which pytreegrav's spline has the potential of a
 # uniform cube at its centre: 2.8 / h = 2.38008 / dx.
@@ -75,7 +76,7 @@ class Source:
         x = self._relative(x) + self._shift
         if len(self.mass) == 0 or len(x) == 0:
             return np.zeros((len(x), 3) if kind == "accel" else len(x))
-        si = unyt.physical_constants.G.to_value("m**3/kg/s**2")
+        si = CONSTANTS["G"][0]
         g = self.ds.quantity(si, "m**3/kg/s**2").to_value("code_length**3/code_mass/code_time**2")
         function = lib.AccelTarget if kind == "accel" else lib.PotentialTarget
         method = "tree" if self.method == "tree" else "bruteforce"
