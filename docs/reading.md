@@ -49,6 +49,9 @@ Precision and the number of variables are measured from the files, because
 headers and descriptors are wrong in some RAMSES versions. A file that does not
 match its own header raises an error naming the file.
 
+Older RAMSES-RT versions write no list of the RT fields. They are then named from the
+number of photon groups: `photon_flux_01` (c N), `photon_flux_01_x` (the flux), and so on.
+
 ## Which files are read
 
 RAMSES gives each oct to the CPU that owns the centre of its parent cell. The

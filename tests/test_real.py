@@ -1,6 +1,7 @@
 """Real outputs, compared with an independent reader that shares no code."""
 
 import os
+import shutil
 import tomllib
 from pathlib import Path
 
@@ -209,3 +210,17 @@ def test_gpu_rays_match_cpu(name):
         off = np.abs(cells.trace(view, "density", backend="gpu").data["density"] - want)
         assert np.median(off) < 1e-6 * want.max()
         assert np.mean(off > 1e-4 * want.max()) < 0.01  # rays along faces may pick either side
+
+
+def test_radiation_without_a_descriptor(tmp_path):
+    """Older versions do not list the RT fields: the names come from the number of photon groups."""
+    source = dataset("strom_2d")
+    copy = tmp_path / source.name
+    shutil.copytree(source, copy)
+    (copy / "rt_file_descriptor.txt").unlink()
+    want, got = oz.load(source), oz.load(copy)
+    names = [f.name for f in want.reader.cell_fields.values() if f.group == "rt"]
+    assert names == [f.name for f in got.reader.cell_fields.values() if f.group == "rt"]
+    a, b = want.cells(), got.cells()
+    assert all(np.array_equal(a.raw(n), b.raw(n)) for n in names)
+    assert a["photon_flux_01"].units == b["photon_flux_01"].units

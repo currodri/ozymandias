@@ -179,6 +179,13 @@ class RamsesReader(Reader):
                 raise layout.FormatError(f"{self.path}: {shape.nvar} gravity variables")
             return lead[extra] + axes
         path = self.path / f"{_CELL_FILES[group][0]}_file_descriptor.txt"
+        if group == "rt" and not path.exists():
+            # Older versions do not list them, but always write c N and the flux of each photon group.
+            groups = range(1, int(self.meta.params.get("rt", {}).get("nGroups", 0)) + 1)
+            axes = ["", *(f"_{a}" for a in "xyz"[: self.meta.ndim])]
+            names = [f"photon_flux_{g:02d}{a}" for g in groups for a in axes]
+            if len(names) == shape.nvar:
+                return names
         names = text.unique_names([n for n, _ in text.read_descriptor(path)]) if path.exists() else []
         if len(names) != shape.nvar:
             if names:
