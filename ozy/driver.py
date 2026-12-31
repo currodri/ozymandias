@@ -46,11 +46,11 @@ def print_art():
     version   = '   Version %s' % VERSION
 
     art =  text2art("Ozymandias","ogre")
-    print('\n%s\n%s\n%s\n' % (art, copywrite, version))
+    print('\n%s\n%s\n%s\n' % (art, copywrite, version), flush=True)
 
 def drive(snapdirs, snapname, snapindexes, progen=False, skipran=False,
           build_HaloMaker=True, build_TreeMaker=False,
-          extension='hdf5', prefix='ozy_', **kwargs):
+          extension='hdf5', prefix='ozy_', verbose=False, **kwargs):
     """Driver function for running `ÒZYMANDIAS``on multiple snapshots.
     
     """
@@ -80,10 +80,13 @@ def drive(snapdirs, snapname, snapindexes, progen=False, skipran=False,
             snaps.append(RAMSESSnapshot(snapdir, snapname, snapindex))
     
     if build_HaloMaker:
+        run_kwargs = dict(kwargs)
+        run_kwargs.setdefault('verbose', verbose)
         rank_snaps = snaps[rank::nprocs]
         for snap in rank_snaps:
-            if skipran: print('Task # %d: Building HaloMaker for %s' % (rank, snap.snap))
-            snap.build_HaloMaker(skipran, **kwargs)
+            if verbose:
+                print('Task # %d: Building HaloMaker for %s' % (rank, snap.snap), flush=True)
+            snap.build_HaloMaker(skipran, **run_kwargs)
 
     # if build_TreeMaker:
 

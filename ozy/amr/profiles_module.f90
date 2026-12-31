@@ -438,17 +438,19 @@ module amr_profiles
         
         ! Set up hydro variables quicklook tools
         if (present(vardict)) then
+            ! Setup the kind of simulation variables
+            call setup_simulation_type(vardict)
             ! If the user provides their own variable dictionary,
             ! use that one instead of the automatic from the 
             ! hydro descriptor file (RAMSES)
-            call get_var_tools(vardict,prof_data%nyvar,prof_data%yvarnames,prof_data%yvars)
-            call get_var_tools(vardict,prof_data%nwvar,prof_data%wvarnames,prof_data%wvars)
+            call get_var_tools(sim,vardict,prof_data%nyvar,prof_data%yvarnames,prof_data%yvars)
+            call get_var_tools(sim,vardict,prof_data%nwvar,prof_data%wvarnames,prof_data%wvars)
             prof_data%xvar%name = prof_data%xvarname
-            call set_hydro_var(vardict,prof_data%xvar)
+            call set_hydro_var(sim,vardict,prof_data%xvar)
             
             ! We also do it for the filter variables
             do ifilt=1,prof_data%nfilter
-                call get_filter_var_tools(vardict,prof_data%filters(ifilt))
+                call get_filter_var_tools(sim,vardict,prof_data%filters(ifilt))
             end do
 
             ! We always need the indexes of the velocities
@@ -457,13 +459,15 @@ module amr_profiles
             ivy = vardict%get('velocity_y')
             ivz = vardict%get('velocity_z')
         else
-            call get_var_tools(varIDs,prof_data%nyvar,prof_data%yvarnames,prof_data%yvars)
-            call get_var_tools(varIDs,prof_data%nwvar,prof_data%wvarnames,prof_data%wvars)
-            call set_hydro_var(varIDs,prof_data%xvar)
+            ! Setup the kind of simulation variables
+            call setup_simulation_type(vardict)
+            call get_var_tools(sim,varIDs,prof_data%nyvar,prof_data%yvarnames,prof_data%yvars)
+            call get_var_tools(sim,varIDs,prof_data%nwvar,prof_data%wvarnames,prof_data%wvars)
+            call set_hydro_var(sim,varIDs,prof_data%xvar)
 
             ! We also do it for the filter variables
             do ifilt=1,prof_data%nfilter
-                call get_filter_var_tools(varIDs,prof_data%filters(ifilt))
+                call get_filter_var_tools(sim,varIDs,prof_data%filters(ifilt))
             end do
 
             ! We always need the indexes of the velocities
@@ -503,7 +507,7 @@ module amr_profiles
             character(128) :: nomfich
             real(dbl) :: distance,dx,ytemp
             type(vector) :: xtemp,vtemp,gtemp,fluxtemp
-            real(dbl),dimension(1:3) :: fluxtmp
+            real(dbl),dimension(1:3) :: fluxtmp,vtmp
             integer,dimension(:,:),allocatable :: ngridfile,ngridlevel,ngridbound
             real(dbl),dimension(:),allocatable :: xxg,son_dens
             real(dbl),dimension(1:8,1:3) :: xc
@@ -713,15 +717,9 @@ module amr_profiles
                             if(ngrida>0)then
                                 do ind=1,amr%twotondim
                                     iskip = amr%ncoarse+(ind-1)*amr%ngridmax
-                                    read(12)xxg
-                                    do i=1,ngrida
-                                        grav_var(grid(ilevel)%ind_grid(i)+iskip,1) = xxg(i)
-                                    end do
+                                    read(12)grav_var(grid(ilevel)%ind_grid(:)+iskip,1)
                                     do ivar=1,amr%ndim
-                                        read(12)xxg
-                                        do i=1,ngrida
-                                            grav_var(grid(ilevel)%ind_grid(i)+iskip,ivar+1) = xxg(i)
-                                        end do
+                                        read(12)grav_var(grid(ilevel)%ind_grid(:)+iskip,ivar+1)
                                     end do
                                 end do
                             end if
@@ -822,7 +820,7 @@ module amr_profiles
                                 ok_cell = ok_cell.and.(.not.ref(i))
                                 if (ok_cell) then
                                     ! Velocity transformed --> ONLY FOR CENTRAL CELL
-                                    vtemp = var(ind_cell(i),ivx:ivz)
+                                    vtemp = real(var(ind_cell(i),ivx:ivz),kind=dbl)
                                     vtemp = vtemp - reg%bulk_velocity
                                     call rotate_vector(vtemp,trans_matrix)
 
@@ -962,7 +960,7 @@ module amr_profiles
             character(128) :: nomfich
             real(dbl) :: distance,dx,ytemp
             type(vector) :: xtemp,vtemp,gtemp,fluxtemp
-            real(dbl),dimension(1:3) :: fluxtmp
+            real(dbl),dimension(1:3) :: fluxtmp,vtmp
             logical :: ok_cell,ok_filter,ok_cell_each,ok_sub
             integer,dimension(:,:),allocatable :: ngridfile,ngridlevel,ngridbound
             real(dbl),dimension(1:8,1:3) :: xc
@@ -1243,7 +1241,7 @@ module amr_profiles
                                     xtemp = xtemp - reg%centre
                                     call rotate_vector(xtemp,trans_matrix)
                                     ! Velocity transformed
-                                    vtemp = var(i,ind,ivx:ivz)
+                                    vtemp = real(var(i,ind,ivx:ivz),kind=dbl)
                                     vtemp = vtemp - reg%bulk_velocity
                                     call rotate_vector(vtemp,trans_matrix)
 
@@ -1348,13 +1346,13 @@ module amr_profiles
                     close(13)
                 end if
             end do cpuloop
-        if (verbose) then
-            write(*,*)'Total number of cells used (per filter): ', total_ncell
-            write(*,*)'Total number of cells in region and refined: ', tot_sel
-            write(*,*)'Total number of cells refined: ', tot_ref
-            write(*,*)'Total number of cells in region: ', tot_pos
-            write(*,*)'Total number of cells in substructures: ', tot_insubs
-        end if
+            if (verbose) then
+                write(*,*)'Total number of cells used (per filter): ', total_ncell
+                write(*,*)'Total number of cells in region and refined: ', tot_sel
+                write(*,*)'Total number of cells refined: ', tot_ref
+                write(*,*)'Total number of cells in region: ', tot_pos
+                write(*,*)'Total number of cells in substructures: ', tot_insubs
+            end if
         end subroutine get_cells_onedprofile_fast
     end subroutine onedprofile
 
@@ -1386,21 +1384,23 @@ module amr_profiles
 
         ! Set up hydro variables quicklook tools
         if (present(vardict)) then
+            ! Setup the kind of simulation variables
+            call setup_simulation_type(vardict)
             ! If the user provides their own variable dictionary,
             ! use that one instead of the automatic from the 
             ! hydro descriptor file (RAMSES)
             if (verbose) write(*,*)'Using user-provided variable dictionary'
-            call get_var_tools(vardict,prof_data%nzvar,prof_data%zvarnames,prof_data%zvars)
-            call get_var_tools(vardict,prof_data%nwvar,prof_data%wvarnames,prof_data%wvars)
+            call get_var_tools(sim,vardict,prof_data%nzvar,prof_data%zvarnames,prof_data%zvars)
+            call get_var_tools(sim,vardict,prof_data%nwvar,prof_data%wvarnames,prof_data%wvars)
             prof_data%xvar%name = prof_data%xvarname
             prof_data%yvar%name = prof_data%yvarname
-            call set_hydro_var(vardict,prof_data%xvar)
-            call set_hydro_var(vardict,prof_data%yvar)
+            call set_hydro_var(sim,vardict,prof_data%xvar)
+            call set_hydro_var(sim,vardict,prof_data%yvar)
             
             ! We also do it for the filter variables
             if (verbose.and.prof_data%nfilter>0) write(*,*)'Setting up filter variables'
             do ifilt=1,prof_data%nfilter
-                call get_filter_var_tools(vardict,prof_data%filters(ifilt))
+                call get_filter_var_tools(sim,vardict,prof_data%filters(ifilt))
             end do
 
             if (verbose) then
@@ -1423,14 +1423,16 @@ module amr_profiles
             ivz = vardict%get('velocity_z')
             if (verbose) write(*,*)'Finished setting up hydro variables'
         else
-            call get_var_tools(varIDs,prof_data%nzvar,prof_data%zvarnames,prof_data%zvars)
-            call get_var_tools(varIDs,prof_data%nwvar,prof_data%wvarnames,prof_data%wvars)
-            call set_hydro_var(varIDs,prof_data%xvar)
-            call set_hydro_var(varIDs,prof_data%yvar)
+            ! Setup the kind of simulation variables
+            call setup_simulation_type(vardict)
+            call get_var_tools(sim,varIDs,prof_data%nzvar,prof_data%zvarnames,prof_data%zvars)
+            call get_var_tools(sim,varIDs,prof_data%nwvar,prof_data%wvarnames,prof_data%wvars)
+            call set_hydro_var(sim,varIDs,prof_data%xvar)
+            call set_hydro_var(sim,varIDs,prof_data%yvar)
 
             ! We also do it for the filter variables
             do ifilt=1,prof_data%nfilter
-                call get_filter_var_tools(vardict,prof_data%filters(ifilt))
+                call get_filter_var_tools(sim,vardict,prof_data%filters(ifilt))
             end do
 
             ! We always need the indexes of the velocities
@@ -1473,7 +1475,7 @@ module amr_profiles
             character(128) :: nomfich
             real(dbl) :: distance,dx,vartemp
             type(vector) :: xtemp,vtemp,gtemp,fluxtemp
-            real(dbl),dimension(1:3) :: fluxtmp
+            real(dbl),dimension(1:3) :: fluxtmp,vtmp
             logical :: ok_cell,ok_filter,ok_cell_each,ok_sub
             integer,dimension(:,:),allocatable :: ngridfile,ngridlevel,ngridbound
             real(dbl),dimension(1:8,1:3) :: xc
@@ -1754,7 +1756,7 @@ module amr_profiles
                                     xtemp = xtemp - reg%centre
                                     call rotate_vector(xtemp,trans_matrix)
                                     ! Velocity transformed
-                                    vtemp = var(i,ind,ivx:ivz)
+                                    vtemp = real(var(i,ind,ivx:ivz),kind=dbl)
                                     vtemp = vtemp - reg%bulk_velocity
                                     call rotate_vector(vtemp,trans_matrix)
 
@@ -1924,7 +1926,7 @@ module amr_profiles
             character(128) :: nomfich
             real(dbl) :: distance,dx,vartemp
             type(vector) :: xtemp,vtemp,gtemp,fluxtemp
-            real(dbl),dimension(1:3) :: fluxtmp
+            real(dbl),dimension(1:3) :: fluxtmp,vtmp
             integer,dimension(:,:),allocatable :: ngridfile,ngridlevel,ngridbound
             real(dbl),dimension(:),allocatable :: xxg,son_dens
             real(dbl),dimension(1:8,1:3) :: xc
@@ -2143,11 +2145,9 @@ module amr_profiles
                             if(ngrida>0)then
                                 do ind=1,amr%twotondim
                                     iskip = amr%ncoarse+(ind-1)*amr%ngridmax
-                                    read(12)xxg
-                                    grav_var(grid(ilevel)%ind_grid(:)+iskip,1) = xxg(:)
+                                    read(12)grav_var(grid(ilevel)%ind_grid(:)+iskip,1)
                                     do ivar=1,amr%ndim
-                                        read(12)xxg
-                                        grav_var(grid(ilevel)%ind_grid(:)+iskip,ivar+1) = xxg(:)
+                                        read(12)grav_var(grid(ilevel)%ind_grid(:)+iskip,ivar+1)
                                     end do
                                 end do
                             end if
@@ -2230,7 +2230,7 @@ module amr_profiles
                                 ok_cell = ok_cell.and.(.not.ref(i))
                                 if (ok_cell) then
                                     ! Velocity transformed --> ONLY FOR CENTRAL CELL
-                                    vtemp = var(ind_cell(i),ivx:ivz)
+                                    vtemp = real(var(ind_cell(i),ivx:ivz),kind=dbl)
                                     vtemp = vtemp - reg%bulk_velocity
                                     call rotate_vector(vtemp,trans_matrix)
 

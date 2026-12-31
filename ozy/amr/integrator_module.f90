@@ -275,17 +275,19 @@ module amr_integrator
 
         ! Set up hydro variables quicklook tools
         if (present(vardict)) then
+            ! Setup the kind of simulation variables
+            call setup_simulation_type(vardict)
             ! If the user provides their own variable dictionary,
             ! use that one instead of the automatic from the 
             ! hydro descriptor file (RAMSES)
-            call get_var_tools(vardict,attrs%nvars,attrs%varnames,attrs%vars)
+            call get_var_tools(sim,vardict,attrs%nvars,attrs%varnames,attrs%vars)
 
             ! Do it now for the weight variables
-            call get_var_tools(vardict,attrs%nwvars,attrs%wvarnames,attrs%wvars)
+            call get_var_tools(sim,vardict,attrs%nwvars,attrs%wvarnames,attrs%wvars)
             
             ! We also do it for the filter variables
             do ii = 1, attrs%nfilter
-                call get_filter_var_tools(vardict,attrs%filters(ii))
+                call get_filter_var_tools(sim,vardict,attrs%filters(ii))
             end do
 
             ! We always need the indexes of the velocities
@@ -294,14 +296,17 @@ module amr_integrator
             ivy = vardict%get('velocity_y')
             ivz = vardict%get('velocity_z')
         else
-            call get_var_tools(varIDs,attrs%nvars,attrs%varnames,attrs%vars)
+            ! Setup the kind of simulation variables
+            call setup_simulation_type(vardict)
+
+            call get_var_tools(sim,varIDs,attrs%nvars,attrs%varnames,attrs%vars)
 
             ! Do it now for the weighted variables
-            call get_var_tools(varIDs,attrs%nwvars,attrs%wvarnames,attrs%wvars)
+            call get_var_tools(sim,varIDs,attrs%nwvars,attrs%wvarnames,attrs%wvars)
 
             ! We also do it for the filter variables
             do ii = 1, attrs%nfilter
-                call get_filter_var_tools(varIDs,attrs%filters(ii))
+                call get_filter_var_tools(sim,varIDs,attrs%filters(ii))
             end do
 
             ! We always need the indexes of the velocities
@@ -338,7 +343,7 @@ module amr_integrator
             character(128) :: nomfich
             real(dbl) :: distance,dx
             type(vector) :: xtemp,vtemp,gtemp,fluxtemp
-            real(dbl),dimension(1:3) :: fluxtmp
+            real(dbl),dimension(1:3) :: fluxtmp,vtmp
             logical :: ok_cell,ok_filter,ok_cell_each,ok_sub
             integer,dimension(:),allocatable :: total_ncell 
             integer,dimension(:,:),allocatable :: ngridfile,ngridlevel,ngridbound
@@ -620,7 +625,7 @@ module amr_integrator
                                         xtemp = xtemp - reg%centre
                                         call rotate_vector(xtemp,trans_matrix)
                                         ! Velocity transformed
-                                        vtemp = var(i,ind,ivx:ivz)
+                                        vtemp = real(var(i,ind,ivx:ivz),kind=dbl)
                                         vtemp = vtemp - reg%bulk_velocity
                                         call rotate_vector(vtemp,trans_matrix)
 
@@ -730,7 +735,7 @@ module amr_integrator
             character(128) :: nomfich
             real(dbl) :: distance,dx
             type(vector) :: xtemp,vtemp,gtemp,fluxtemp
-            real(dbl),dimension(1:3) :: fluxtmp
+            real(dbl),dimension(1:3) :: fluxtmp,vtmp
             logical :: ok_cell,ok_filter,ok_cell_each,ok_sub
             integer,dimension(:),allocatable :: total_ncell 
             integer,dimension(:,:),allocatable :: ngridfile,ngridlevel,ngridbound
@@ -931,8 +936,7 @@ module amr_integrator
                             tndimloop: do ind=1,amr%twotondim
                                 iskip = amr%ncoarse+(ind-1)*amr%ngridmax
                                 varloop: do ivar=1,sim%nvar
-                                    read(11)xxg
-                                    var(grid(ilevel)%ind_grid(:)+iskip,ivar) = xxg(:)
+                                    read(11)var(grid(ilevel)%ind_grid(:)+iskip,ivar)
                                 end do varloop
                             end do tndimloop
                         endif
@@ -944,8 +948,7 @@ module amr_integrator
                                 tndimloop_rt: do ind=1,amr%twotondim
                                     iskip = amr%ncoarse+(ind-1)*amr%ngridmax
                                     rtvarloop: do ivar=1,rtinfo%nRTvar
-                                        read(13)xxg
-                                        rt_var(grid(ilevel)%ind_grid(:)+iskip,ivar) = xxg(:)
+                                        read(13)rt_var(grid(ilevel)%ind_grid(:)+iskip,ivar) 
                                     end do rtvarloop
                                 end do tndimloop_rt
                             end if
@@ -958,11 +961,9 @@ module amr_integrator
                             if(ngrida>0)then
                                 do ind=1,amr%twotondim
                                     iskip = amr%ncoarse+(ind-1)*amr%ngridmax
-                                    read(12)xxg
-                                    grav_var(grid(ilevel)%ind_grid(:)+iskip,1) = xxg(:)
+                                    read(12)grav_var(grid(ilevel)%ind_grid(:)+iskip,1)
                                     do ivar=1,amr%ndim
-                                        read(12)xxg
-                                        grav_var(grid(ilevel)%ind_grid(:)+iskip,ivar+1) = xxg(:)
+                                        read(12)grav_var(grid(ilevel)%ind_grid(:)+iskip,ivar+1)
                                     end do
                                 end do
                             end if
@@ -1053,7 +1054,7 @@ module amr_integrator
                                     xtemp = xtemp - reg%centre
                                     call rotate_vector(xtemp,trans_matrix)
                                     ! Velocity transformed --> ONLY FOR CENTRAL CELL
-                                    vtemp = var(ind_cell(i),ivx:ivz)
+                                    vtemp = real(var(ind_cell(i),ivx:ivz),kind=dbl)
                                     vtemp = vtemp - reg%bulk_velocity
                                     call rotate_vector(vtemp,trans_matrix)
 
