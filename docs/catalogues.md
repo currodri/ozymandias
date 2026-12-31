@@ -1,4 +1,4 @@
-# Catalogues
+# Catalogues and stored results
 
 ```python
 cat = oz.open_catalog("Groups/ozy_00035.hdf5")
@@ -108,7 +108,7 @@ host = nearest(galaxies["position"].v, halos["position"].v, halos["radius.total"
 Both give the row of the host of each object, or -1. With `assign`, the largest hosts choose first and take the largest free
 object in reach; with `nearest`, each object goes to the closest host that reaches it. `width` makes the box periodic.
 
-# Keeping and sharing results
+## Keeping and sharing results
 
 A `Store` is one HDF5 file of results, each with a record of how it was made.
 

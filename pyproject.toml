@@ -3,14 +3,24 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "ozymandias"
-version = "2.0.0.dev0"
+name = "ozymandias-ramses"
+dynamic = ["version"]
 description = "Fast, modular analysis of RAMSES simulations"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "BSD-3-Clause"
 license-files = ["LICENSE"]
 authors = [{ name = "Curro Rodriguez" }]
+keywords = ["astrophysics", "simulations", "RAMSES", "AMR"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Astronomy",
+    "Topic :: Scientific/Engineering :: Visualization",
+]
 dependencies = ["numpy>=1.26", "numba>=0.60", "unyt>=3.0", "h5py>=3.10", "scipy>=1.11"]
 
 [project.optional-dependencies]
@@ -20,10 +30,18 @@ gravity = ["pytreegrav>=1.5"]
 movies = ["matplotlib>=3.8", "imageio-ffmpeg>=0.5"]
 viewer = ["wgpu>=0.30", "rendercanvas>=3.1", "glfw>=2.7", "imgui-bundle>=1.92", "matplotlib>=3.8", "imageio-ffmpeg>=0.5"]
 test = ["pytest>=8", "pytest-xdist", "pytreegrav>=1.5", "astropy-healpix", "vtk>=9.3", "matplotlib>=3.8", "imageio-ffmpeg>=0.5", "wgpu>=0.30", "rendercanvas>=3.1", "imgui-bundle>=1.92"]
-dev = ["ruff"]
+docs = ["sphinx>=8", "myst-nb>=1.2", "furo", "sphinx-copybutton", "matplotlib>=3.8", "astropy-healpix"]
+dev = ["ruff", "build", "twine"]
+
+[project.urls]
+Source = "https://github.com/currodri/ozymandias"
+Issues = "https://github.com/currodri/ozymandias/issues"
 
 [project.scripts]
 ozy = "ozymandias.cli:main"
+
+[tool.hatch.version]
+path = "src/ozymandias/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/ozymandias"]

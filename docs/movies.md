@@ -1,7 +1,7 @@
 # Movies
 
 From the maps that RAMSES writes while it runs (`movie1/`, `movie2/`, ...) or from views of snapshots. Install
-with `pip install "ozymandias[movies]"`, which adds Matplotlib and an ffmpeg; one in the `PATH` is used first.
+with `pip install "ozymandias-ramses[movies]"`, which adds Matplotlib and an ffmpeg; one in the `PATH` is used first.
 
 ```bash
 ozy movie RUN                                     # what is there?

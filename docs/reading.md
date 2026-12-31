@@ -19,6 +19,15 @@ Always available: `level`, `ijk`, `position`, `x`, `y`, `z`, `dx`, `volume`.
 Everything else is a raw field under the name the output gives it. No derived
 quantities are built in.
 
+## Particles and sinks
+
+`ds.particles(kind=None, region=None)` returns particles; `ds.particle_types` lists the kinds that are stored apart.
+RAMSES puts all of them in one file, so there `ds.particles()` gives everything, and `"dm"`, `"star"`, `"cloud"` and
+`"debris"` select by the `family` column. Outputs older than that column need a filter of your own, for example
+`ds.particles().where("birth_time != 0")` for stars.
+
+`ds.sinks()` gives `(columns, units)` of the sink file.
+
 ## When the output does not describe itself
 
 Pass a TOML file (or a dictionary) as `config`:

@@ -31,7 +31,7 @@ surrounding cells that a result needs are read automatically, so cells at its ed
 
 ## Gravity
 
-Name your masses, then use them. Install with `pip install "ozymandias[gravity]"`.
+Name your masses, then use them. Install with `pip install "ozymandias-ramses[gravity]"`.
 
 ```python
 ds.source("gas", ds.cells(), "density * volume")

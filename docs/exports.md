@@ -1,4 +1,6 @@
-# Uniform grids
+# Grids and files for other programs
+
+## Uniform grids
 
 ```python
 gas = ds.cells(ds.box(center, (50, "kpc")))
@@ -14,11 +16,11 @@ are NaN. Particles count as clouds one pixel wide. It works in 1D and 2D too, an
 Cells are chosen by their centre, so the edge of a region is ragged. For a grid without gaps, load more than you need
 (`ds.cells(region, overlap=True)`) and give `center` and `width`.
 
-# Files for other programs
+## Files for other programs
 
 No function replaces an existing file unless `replace=True`. Fields can be expressions, and units are converted.
 
-## ParaView
+### ParaView
 
 ```python
 oz.export.vtk("gas.vtkhdf", gas, {"density": "g/cm**3", "velocity": "km/s"}, length="kpc")   # the mesh itself
@@ -28,7 +30,7 @@ oz.export.vtk("stars.vtkhdf", ds.particles("star"), ["mass"], length="kpc")
 
 Numbers are float32, or float64 if their range needs it. Regions across a periodic edge come out in one piece.
 
-## SKIRT 9
+### SKIRT 9
 
 ```python
 oz.export.skirt("gas.txt", gas, {"mass density": "density", "metallicity": "metallicity",
@@ -47,7 +49,7 @@ The left side is SKIRT's name for a column, the right side your field. The funct
 Give other parameters as `(expression, unit)`. In SKIRT, turn on the `import...` option of every optional column that you wrote,
 and no other. Positions are relative to the centre of the region.
 
-## DisPerSE
+### DisPerSE
 
 ```python
 oz.export.disperse("dm.ND", ds.particles("dm"), length="Mpc", fraction=0.1)     # for delaunay_3D
@@ -61,11 +63,11 @@ DisPerSE takes the column names from the first line only, and skips rows with an
 version 1 begin with a comment, and their second line has five words for three columns. To use them, replace both lines by
 `# px py pz`.
 
-## Tables
+### Tables
 
 `oz.export.text("stars.txt", stars, {"identity": None, "mass": "Msun"})` writes any columns.
 
-## What was checked
+### What was checked
 
 VTK 9.7 reads the ParaView files back with the right cells, volumes and values. The SKIRT and DisPerSE files were read by small
 parsers written from the source code of those programs (December 2026), **not by the programs themselves**.

@@ -13,5 +13,5 @@ def __getattr__(name):  # the rest works without a GPU library
     except ModuleNotFoundError as error:
         if error.name != "wgpu":
             raise
-        raise ImportError('the viewer needs wgpu: pip install "ozymandias[viewer]"') from None
+        raise ImportError('the viewer needs wgpu: pip install "ozymandias-ramses[viewer]"') from None
     return Scene

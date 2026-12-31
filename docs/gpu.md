@@ -11,8 +11,8 @@ gas.trace(camera, "density", backend="auto")    # the GPU when there are enough 
 
 | Hardware | Install | State |
 |---|---|---|
-| Apple Silicon | `pip install "ozymandias[metal]"` (MLX) | tested on an M4 Max |
-| NVIDIA, CUDA 12, Linux | `pip install "ozymandias[cuda]"` (numba-cuda) | tested on an RTX 2080 Ti |
+| Apple Silicon | `pip install "ozymandias-ramses[metal]"` (MLX) | tested on an M4 Max |
+| NVIDIA, CUDA 12, Linux | `pip install "ozymandias-ramses[cuda]"` (numba-cuda) | tested on an RTX 2080 Ti |
 | AMD, Intel | - | not supported |
 
 ## Accuracy

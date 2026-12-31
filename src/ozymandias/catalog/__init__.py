@@ -13,11 +13,21 @@ READERS = {"ozy_v1": ozy_v1, "halomaker": halomaker, "treemaker": treemaker, "ve
 __all__ = ["Catalog", "MergerTree", "Table", "READERS", "Store", "assign", "nearest", "open_catalog"]
 
 
+def _more():
+    """Formats that other packages add through the entry point ``ozymandias.catalogs``."""
+    from importlib.metadata import entry_points
+
+    for point in entry_points(group="ozymandias.catalogs"):
+        if point.name not in READERS:
+            READERS[point.name] = point.load()
+
+
 def open_catalog(path, format=None, **options):
     """Open a catalogue. The format is recognised from the file unless given.
 
     Options depend on the format; see ``ozymandias.catalog.<format>.read``.
     """
+    _more()
     path = Path(path).expanduser()
     if not path.is_file():
         raise FileNotFoundError(f"no catalogue at {path}")

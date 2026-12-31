@@ -1,4 +1,4 @@
-"""Command line: ``ozy info`` shows what an output contains and ``ozy movie`` makes movies."""
+"""Command line: ``ozy info``, ``view``, ``movie``, ``sample`` and ``convert-settings``."""
 
 import argparse
 import sys
@@ -81,6 +81,28 @@ def view(args):
         scene.show()
 
 
+def sample(args):
+    from .samples import write
+
+    for kind in args.kind:
+        print(write(kind, args.folder))
+
+
+def convert_settings(args):
+    from .v1_settings import convert
+
+    text, notes = convert(args.settings)
+    if args.out:
+        if Path(args.out).exists():
+            raise ValueError(f"{args.out} exists already")
+        Path(args.out).write_text(text)
+        print("wrote", args.out)
+    else:
+        print(text, end="")
+    for note in notes:
+        print("note:", note, file=sys.stderr)
+
+
 def _option(text):
     """NAME=VALUE for the options of make_movie, with the value read as in a TOML file."""
     name, eq, value = text.partition("=")
@@ -143,6 +165,14 @@ def main(argv=None):
         help="NAME=VALUE for any other option, such as layout=full, sinks=true, title=Name",
     )
     p.set_defaults(run_command=movie)
+    p = commands.add_parser("sample", help="write small outputs to learn with")
+    p.add_argument("kind", nargs="+", choices=("tube", "vortex", "galaxy"), help="1D, 2D and 3D")
+    p.add_argument("--folder", default=".", help="where to put them (default here)")
+    p.set_defaults(run_command=sample)
+    p = commands.add_parser("convert-settings", help="turn an ozy_settings.py of version 1 into a TOML file")
+    p.add_argument("settings")
+    p.add_argument("-o", "--out", help="file to write (default: show it)")
+    p.set_defaults(run_command=convert_settings)
     args = parser.parse_args(argv)
     try:
         args.run_command(args)

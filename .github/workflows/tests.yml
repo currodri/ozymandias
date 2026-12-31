@@ -19,3 +19,24 @@ jobs:
       - run: ruff check src tests benchmarks
       - run: ruff format --check src tests benchmarks
       - run: pytest -n auto
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[docs]"
+      - run: sphinx-build -W --keep-going docs docs/_build/html
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install build twine
+      - run: python -m build
+      - run: twine check --strict dist/*
+      - run: pip install dist/*.whl
+      - run: cd /tmp && ozy sample galaxy && ozy info galaxy/output_00001

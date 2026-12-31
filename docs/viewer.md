@@ -1,7 +1,7 @@
 # The 3D viewer
 
 Every cell of a 3D output in a window that follows the mouse, drawn on the GPU (Metal on Apple computers, Vulkan or
-DirectX elsewhere). Install it with `pip install "ozymandias[viewer]"`.
+DirectX elsewhere). Install it with `pip install "ozymandias-ramses[viewer]"`.
 
 ```bash
 ozy view output_00017                                         # density

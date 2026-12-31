@@ -1,0 +1,14 @@
+# Changes
+
+## 2.0.0 (not released yet)
+
+A new library in Python. It replaces the Fortran version, which stays on the `master` branch, and shares no code with it.
+See [From version 1](docs/migration.md).
+
+- Reads RAMSES and mini-ramses in 1D, 2D and 3D, with regions, mixed precision and boundaries.
+- Fields are defined by the user, with units checked. No derived quantity is built in.
+- Maps, slices, grids, histograms, profiles and fluxes; gradients and neighbours across levels; gravity by component.
+- Rays: parallel, perspective, HEALPix and lines, on the CPU and on Apple and NVIDIA GPUs.
+- Catalogues of Ozymandias 1, HaloMaker, TreeMaker and VELOCIraptor; a store of results that remembers their origin.
+- Halo finders (AdaptaHOP and friends-of-friends) and merger trees.
+- Movies, a 3D viewer, and files for SKIRT, DisPerSE and ParaView.

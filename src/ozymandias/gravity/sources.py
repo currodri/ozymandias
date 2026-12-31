@@ -12,7 +12,7 @@ def _library():
     try:
         import pytreegrav
     except ImportError:
-        raise ImportError("gravity needs pytreegrav: pip install 'ozymandias[gravity]'") from None
+        raise ImportError("gravity needs pytreegrav: pip install 'ozymandias-ramses[gravity]'") from None
     return pytreegrav
 
 

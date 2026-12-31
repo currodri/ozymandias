@@ -475,5 +475,5 @@ def test_missing_library_is_explained(monkeypatch):
     monkeypatch.delitem(sys.modules, "ozymandias.viewer.scene")
     monkeypatch.delitem(sys.modules, "ozymandias.viewer.gpu", raising=False)
     monkeypatch.setitem(sys.modules, "wgpu", None)
-    with pytest.raises(ImportError, match=r"ozymandias\[viewer\]"):
+    with pytest.raises(ImportError, match=r"ozymandias-ramses\[viewer\]"):
         oz.viewer.Scene  # noqa: B018

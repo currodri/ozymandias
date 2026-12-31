@@ -16,6 +16,8 @@ from .mesh.tree import Tree
 from .parallel import num_threads, thread_map
 from .select.regions import Box, Cylinder, Everything, Sphere
 
+FAMILIES = {"dm": 1, "star": 2, "cloud": 3, "debris": 4}  # numbers in RAMSES particle files
+
 
 def load(path, config=None, fields=None, threads=None):
     """Open a snapshot. Only small header files are read until data is requested.
@@ -86,6 +88,7 @@ class Dataset:
     # -- units -----------------------------------------------------------------------
 
     def quantity(self, value, unit):
+        """Numbers with a unit, which may be a code unit of this output such as ``code_length``."""
         return unyt.unyt_array(value, unit, registry=self.units)
 
     def length(self, value):
@@ -98,10 +101,12 @@ class Dataset:
 
     @property
     def time(self):
+        """Time of the output."""
         return self.quantity(self.meta.time, "code_time")
 
     @property
     def center(self):
+        """Middle of the box, in code units."""
         return 0.5 * self.meta.width
 
     # -- user-defined fields -----------------------------------------------------------
@@ -131,6 +136,8 @@ class Dataset:
         self.fields.version += 1
 
     def frame(self, center=None, axis=(0, 0, 1), bulk_velocity=(0, 0, 0)):
+        """Origin, axis and motion that ``offset``, ``radius``, ``rhat``, ``axis``, ``bulk_velocity`` and the
+        views ``"faceon"`` and ``"edgeon"`` refer to. Pass it to ``cells`` or ``particles``."""
         center = self.center if center is None else self._center(center)
         axis = np.asarray(axis, float)
         if axis.shape != (3,) or not np.linalg.norm(axis) > 0:
@@ -158,12 +165,15 @@ class Dataset:
         return center
 
     def box(self, center, widths):
+        """A box with one width for all axes or one for each."""
         return self._bind(Box(self._center(center), self.length(widths)))
 
     def sphere(self, center, radius):
+        """A sphere; a circle in 2D and an interval in 1D."""
         return self._bind(Sphere(self._center(center), self.length(radius)))
 
     def cylinder(self, center, axis, radius, height):
+        """A cylinder of full length ``height`` around an axis."""
         if self.meta.ndim != 3:
             raise ValueError("cylinders exist only in 3D")
         c = self._center(center)
@@ -186,15 +196,23 @@ class Dataset:
 
     @property
     def particle_types(self):
+        """Names of the kinds of particles that the output stores apart."""
         return list(self.reader.particle_fields)
 
     def particles(self, kind=None, region=None, frame=None, threads=None):
+        """Particles of one type. RAMSES keeps all in one file: "dm", "star", "cloud" and "debris" then
+        select by the ``family`` it gives them."""
         kinds = self.particle_types
         if kind is None:
             if not kinds:
                 raise ValueError("this output has no particles")
             kind = kinds[0]
         if kind not in kinds:
+            mixed = self.reader.particle_fields.get("particles", {})
+            if kind in FAMILIES and "family" in mixed:
+                return self.particles("particles", region, frame, threads).where(
+                    f"family == {FAMILIES[kind]}"
+                )
             raise ValueError(f"no particle type {kind!r}; this output has {kinds}")
         return Particles(self, kind, region, frame, threads or self.threads)
 
@@ -219,6 +237,9 @@ class _Table:
         self._version = ds.fields.version
         self._kdtree = None
         self._raytree = None
+
+    def __repr__(self):
+        return f"<{len(self):,} {'cells' if hasattr(self, 'is_mesh') else 'particles'} of {self.ds!r}>"
 
     def __contains__(self, name):
         return name in self._geometry or name in self.fields or name in self.ds.fields.definitions
@@ -261,6 +282,7 @@ class _Table:
             self._version = self.ds.fields.version
 
     def unit(self, name):
+        """Unit of a column, without reading it."""
         if name in self._geometry:
             power = self.ds.meta.ndim if name == "volume" else 1
             return "dimensionless" if name == "level" else f"code_length**{power}"
@@ -434,6 +456,7 @@ class _Table:
         return profile(self, name, fields, bins, weight, limits, log, quantiles)
 
     def sum(self, name):
+        """Total of a field or expression."""
         from .reduce.bins import total
 
         return total(self, name)
