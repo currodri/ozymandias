@@ -129,15 +129,19 @@ def fill_bar(bar, colormap, norm, scale, room, edge=None):
     bar.spines[:].set(visible=edge is not None, color=edge or INK, linewidth=0.7)
     for value, words in ticks(scale, norm.vmin, norm.vmax, room):
         x = float(norm(value))
-        ink = ink_on(np.array(colormap(x))[None, :3])
+        ink = ink_on(brightness(colormap(x)))
         bar.text(x, 0.47, words, fontsize=8.5, ha="center", va="center", **font(color=ink))
 
 
-def ink_on(colours, bright=0.6):
-    """White, or dark on colours brighter than ``bright``."""
+def brightness(colours):
+    """Mean brightness of red, green and blue as the eye sees it, 0 to 1."""
     r, g, b = np.moveaxis(np.asarray(colours, float)[..., :3], -1, 0)
-    light = np.sqrt(0.299 * r**2 + 0.587 * g**2 + 0.114 * b**2)
-    return "white" if light.mean() < bright else "#14110f"
+    return float(np.sqrt(0.299 * r**2 + 0.587 * g**2 + 0.114 * b**2).mean())
+
+
+def ink_on(light, bright=0.6):
+    """White, or dark on what is brighter than ``bright``."""
+    return "white" if light < bright else "#14110f"
 
 
 # -- numbers and units as they are written on paper ----------------------------------------

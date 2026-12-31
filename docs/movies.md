@@ -24,6 +24,9 @@ make_movie(maps, [Panel("dens", limits=(1, 1e4)), "TK"], "run.mp4", sinks=True)
 make_movie({"with": maps, "without": MovieMaps("other")}, ["dens", "TK"], "compare.mp4")
 ```
 
+Frames look like [pictures](maps_and_profiles.md#pictures): edge to edge, with bars, scale and redshift on the images. In a
+comparison each source is a row. Text is white or dark, whichever suits the whole movie, so that nothing flickers.
+
 Fields are [expressions](fields.md) of the maps, and the same field files work. Images also have
 `pixel_area`: `Panel("stars / pixel_area", units="Msun/kpc**2", blur=1)`.
 
@@ -48,7 +51,7 @@ continues from there. It does not notice that settings changed: use a new folder
 | `Panel` | |
 |---|---|
 | `limits` | two numbers; `"follow"`, a cubic through the limits of the frames; or nothing: the same for all, from the 1st to the 99.8th percentile (`percentiles`) |
-| `scale`, `colormap`, `label`, `units` | `"log"` or `"linear"`, any Matplotlib name, ... On a log scale zero has the lowest colour. NaN is grey |
+| `scale`, `colormap`, `label`, `units` | `"log"` or `"linear"`, any Matplotlib name, ... On a log scale zero has the lowest colour. Black is where there is no data |
 | `blur` | Gaussian in pixels, for maps of particles |
 | `streamlines` | two components along the image axes |
 | `field` | three fields make a red, green and blue composite, with three pairs of `limits` |
@@ -56,7 +59,6 @@ continues from there. It does not notice that settings changed: use a new folder
 | `make_movie` | |
 |---|---|
 | `first`, `last`, `every`, `fps` | which frames, how fast |
-| `layout`, `background` | `"bars"` below the panels or `"full"`, where images fill the frame; `"white"` or `"black"` |
 | `clock` | `"auto"`: redshift if the box expands, else time. `"redshift"`, `"time"` (age of the universe), `"none"` |
 | `start` | time that counts as zero: `(5, "Myr")` |
 | `sinks`, `scale_bar`, `title`, `columns`, `size`, `dpi`, `processes` | |

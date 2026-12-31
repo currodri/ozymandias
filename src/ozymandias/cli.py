@@ -162,7 +162,7 @@ def main(argv=None):
         "--option",
         action="append",
         type=_option,
-        help="NAME=VALUE for any other option, such as layout=full, sinks=true, title=Name",
+        help="NAME=VALUE for any other option, such as size=5, sinks=true, title=Name",
     )
     p.set_defaults(run_command=movie)
     p = commands.add_parser("sample", help="write small outputs to learn with")

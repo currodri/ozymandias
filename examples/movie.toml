@@ -22,24 +22,24 @@ x_CO = "var20 / 28.01 * 1.008 / X_H"
 
 [[panel]]
 field = "n_H"
-label = '$n_{\rm H}$ [cm$^{-3}$]'
+label = "hydrogen"          # the unit is added
 limits = [30, 3e4]
 
 [[panel]]
 field = "TK"
-label = '$T$ [K]'
+label = "temperature"
 colormap = "inferno"
 limits = [3, 100]
 
 [[panel]]
 field = "f_H2"
-label = '$f_{\rm H_2}$'
+label = "H₂ fraction"
 colormap = "viridis"
 scale = "linear"
 limits = [0, 1]
 
 [[panel]]
 field = "x_CO"
-label = '$x_{\rm CO}$'
+label = "CO abundance"
 colormap = "plasma"
 limits = "follow"          # drift smoothly with the movie; leave out to fix them for all frames

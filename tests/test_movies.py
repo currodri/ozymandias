@@ -337,12 +337,12 @@ def test_colours_of_the_image(tmp_path):
 
     run = write_movie(tmp_path / "run", numbers=[1], shape=(4, 4))
     panel = Panel("dens", colormap="viridis", scale="linear", limits=(0, 400))
-    style = dict(layout="full", clock="none", scale_bar=False, size=2, dpi=100)
+    style = dict(clock="none", scale_bar=False, size=2, dpi=100)
     make_movie(MovieMaps(run), panel, tmp_path / "m.mp4", frames=tmp_path / "f", processes=1, **style)
     picture = pixels(tmp_path / "f" / "frame_00001.png")
     assert picture.shape == (200, 200, 3)
     values = image(0, 1, (4, 4))
-    for row, col in [(0, 0), (0, 3), (1, 1), (2, 3), (2, 0)]:  # below the colour bar
+    for row, col in [(1, 0), (1, 3), (2, 1), (3, 3), (3, 0)]:  # above the colour bar
         got = picture[199 - (50 * row + 25), 50 * col + 25]
         np.testing.assert_allclose(got, colormaps["viridis"](values[row, col] / 400)[:3], atol=0.01)
 
@@ -356,11 +356,30 @@ def test_every_option_draws(tmp_path):
         Panel(("dens", "vx", "vy"), "gas, right, up"),
         Panel("vx - vx", "zero", scale="linear"),
     ]
-    for i, more in enumerate((dict(layout="full", background="black"), dict(title="Both"))):
+    for i, more in enumerate((dict(clock="time"), dict(title="Both"))):
         make_movie({"one": a, "two": b}, panels, tmp_path / f"{i}.mp4", frames=tmp_path / f"f{i}",
                    processes=2, **more)  # fmt: skip
         shapes = {pixels(p).shape for p in (tmp_path / f"f{i}").iterdir()}
         assert len(shapes) == 1 and len(list((tmp_path / f"f{i}").iterdir())) == 5
+
+
+def test_colours_of_the_text_do_not_flicker():
+    """Brightness on both sides of the limit: each picture alone would choose differently."""
+    from ozymandias.drawing import Inks
+
+    pyplot = pytest.importorskip("matplotlib.pyplot")
+    seen, alone = [], []
+    axes = []
+    for value in (0.55, 0.75, 0.6):
+        ax = pyplot.figure().add_subplot()
+        ax.imshow(np.full((4, 4), value), cmap="gray", vmin=0, vmax=1)
+        axes.append(ax)
+        seen.append(Inks())
+        alone.append(seen[-1]("clock", ax, 0, 1, 0, 1))
+    assert len(set(alone)) == 2
+    fixed = Inks(seen)
+    assert {fixed("clock", ax, 0, 1, 0, 1) for ax in axes} == {"white"}
+    pyplot.close("all")
 
 
 def test_frames_without_the_needed_maps_are_left_out(tmp_path):
@@ -379,7 +398,7 @@ def test_mistakes_are_reported_before_drawing(tmp_path):
     out = tmp_path / "m.mp4"
     for panels, more, text in [
         ("dens", dict(wrong=1), "unknown movie option wrong"),
-        ("dens", dict(layout="wide"), "layout"),
+        ("dens", dict(clock="noon"), "clock"),
         ("dens", dict(first=9), "no frames"),
         ("dens", dict(resume=True), "frames"),
         ([], {}, "at least one panel"),
@@ -395,8 +414,8 @@ def test_mistakes_are_reported_before_drawing(tmp_path):
 
 
 def test_failure_in_another_process_is_shown(tmp_path):
-    m = MovieMaps(write_movie(tmp_path / "run"))
-    file = tmp_path / "run" / "movie1" / "dens_00002.map"
+    m = MovieMaps(write_movie(tmp_path / "run", numbers=range(1, 11)))
+    file = tmp_path / "run" / "movie1" / "dens_00002.map"  # not one of those that decide on the colours
     file.write_bytes(file.read_bytes()[:-9])
     with pytest.raises(RuntimeError, match="broken record"):
         make_movie(m, Panel("dens", limits=(1, 2)), tmp_path / "m.mp4", processes=2)

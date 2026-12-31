@@ -7,11 +7,9 @@ from types import SimpleNamespace
 import numpy as np
 import unyt
 
-from .movies.figure import _TIMES, Panel, _image, _norm, extremes, round_length, time_unit
+from .drawing import Panel, bar_text, columns_for, compose, extremes, round_length, size_of
+from .movies.figure import _TIMES, time_unit
 from .movies.frames import Frame
-from .plots import fill_bar, font, ink_on, unit_text
-
-_BAR = (0.1, 0.8, 0.17)  # left edge and width in parts of the panel, height in inches
 
 
 def picture(maps, panels=None, *, clock="auto", scale_bar=True, labels=(), circles=(), columns=None, size=3.3,
@@ -27,7 +25,7 @@ def picture(maps, panels=None, *, clock="auto", scale_bar=True, labels=(), circl
     ``columns`` panels. ``clock`` is "auto" (redshift, or time without expansion), "time" or "none", and
     ``scale_bar`` a length such as ``(5, "kpc")``, or False. ``labels`` names the rows. ``circles`` are
     lengths around the centre, or dictionaries with a ``radius``, a ``center`` and options of a
-    Matplotlib ``Circle``. ``size`` is the width of a panel in inches.
+    Matplotlib ``Circle``. ``size`` is the width of a panel in inches. Panels without a unit are in cgs.
     """
     import matplotlib.pyplot as plt
 
@@ -44,42 +42,21 @@ def picture(maps, panels=None, *, clock="auto", scale_bar=True, labels=(), circl
     panels = [_with_units(p, column[0]) for p, column in zip(panels, zip(*grid, strict=True), strict=True)]
     limits = [_limits(p, column) for p, column in zip(panels, zip(*grid, strict=True), strict=True)]
 
-    single = len(rows) == 1
-    columns = min(columns or _columns(len(panels)), len(panels)) if single else len(panels)
-    lines = [range(i, min(i + columns, len(panels))) for i in range(0, len(panels), columns)]
-    lines = [(grid[0], line) for line in lines] if single else [(row, range(len(panels))) for row in grid]
-    tall = [size * max(_aspect(row[p]) for p in line) for row, line in lines]
-    width, height = columns * size, sum(tall)
-    fig = plt.figure(figsize=(width, height), dpi=dpi, facecolor="black", layout="none")
+    columns = columns_for(len(panels), columns, len(rows))
+    aspects = [max(_aspect(f) for f in row) for row in grid]
+    width, tall = size_of(len(panels), columns, size, aspects)
+    fig = plt.figure(figsize=(width, sum(tall)), dpi=dpi, facecolor="black", layout="none")
+    notes = [(_clock(row[0].image, clock), _scale(row[0].image, scale_bar)) for row in grid]
+    for n in range(len(notes) - 1, 0, -1):  # once is enough for rows that agree
+        notes[n] = tuple(None if a == b else a for a, b in zip(notes[n], notes[n - 1], strict=True))
 
-    before = None
-    top = height
-    for n, ((row, line), high) in enumerate(zip(lines, tall, strict=True)):
-        top -= high
-        axes = []
-        for i, p in enumerate(line):
-            ax = fig.add_axes((i * size / width, top / height, size / width, high / height))
-            shown = _image(ax, row[p], panels[p], limits[p], empty="black", clear=_written(high, i == 0))
-            ax.set(xticks=[], yticks=[], facecolor="black", aspect="equal")
-            ax.spines[:].set_visible(False)
-            for circle in _listed(circles):
-                _circle(ax, row[p].image, circle)
-            if shown is None:
-                _channels(ax, panels[p])
-            elif single or n == 0:
-                _bar(ax, panels[p], limits[p][0], size, high)
-            axes.append(ax)
-        first = row[line[0]].image
-        notes = _clock(first, clock), _scale(first, scale_bar)
-        if notes[0] and (before is None or notes[0] != before[0]):
-            _write(axes[0], 0.05, 1 - 0.16 / high, notes[0], size=12, va="top")
-        down = 0.16
-        if notes[1] and (before is None or notes[1] != before[1]):
-            _scale_bar(axes[0], first, notes[1], high)
-            down += 0.42 if len(axes) == 1 else 0
-        if labels and (not single or n == 0):
-            _write(axes[-1], 0.95, 1 - down / high, labels[n], size=11.5, va="top", ha="right")
-        before = notes
+    def extra(ax, frame):
+        ax.set_aspect("equal")
+        for circle in _listed(circles):
+            _circle(ax, frame.image, circle)
+
+    words = [bar_text(panel) for panel in panels]
+    compose(fig, grid, panels, limits, words, notes, labels, size, tall, columns, extra=extra)
     return fig
 
 
@@ -91,10 +68,6 @@ def _listed(value):
 
 def _is_length(value):
     return isinstance(value, tuple) and len(value) == 2 and isinstance(value[1], str)
-
-
-def _columns(n):
-    return n if n <= 4 else int(np.ceil(np.sqrt(n * 1.5)))
 
 
 # -- what to show ------------------------------------------------------------------------
@@ -201,44 +174,6 @@ def _limits(panel, frames):
 # -- what is written on it ---------------------------------------------------------------
 
 
-def _words(panel):
-    label = panel.label or ", ".join(panel.fields)
-    head, bracket, rest = label.partition("[")
-    if bracket:
-        return label if "$" in rest else f"{head}[{unit_text(rest.rstrip('] '))}]"
-    return f"{label} [{unit_text(panel.units)}]" if panel.units else label
-
-
-def _write(ax, x, y, words, size=10, **more):
-    """Text in white, or dark where the image is bright."""
-    more = {"va": "bottom", "ha": "left", "zorder": 6} | more
-    if "color" not in more:
-        high = ax.figure.get_figheight() * ax.get_position().height
-        wide = ax.figure.get_figwidth() * ax.get_position().width
-        w, h = 0.0075 * size * len(re.sub(r"[\\${}^_]", "", words)) / wide, 0.018 * size / high
-        left = x - {"left": 0, "center": 0.5, "right": 1}[more["ha"]] * w
-        low = y - (h if more["va"] == "top" else 0)
-        more["color"] = _ink(ax, left, left + w, low, low + h)
-    return ax.text(x, y, words, fontsize=size, transform=ax.transAxes, **font() | more)
-
-
-def _written(high, first):
-    """Where text goes, as (left, right, bottom, top) in parts of the panel: no streamlines there."""
-    places = [(0.07, 0.93, 0.0, 0.62 / high)]
-    return places + ([(0.0, 0.32, 1 - 0.42 / high, 1), (0.62, 1, 1 - 0.55 / high, 1)] if first else [])
-
-
-def _ink(ax, left, right, low, high):
-    """The colour that is easier to read on a part of the image, given in fractions of the panel."""
-    image = ax.images[0]
-    values = image.get_array()
-    ny, nx = values.shape[:2]
-    rows = slice(max(int(low * ny), 0), max(int(np.ceil(high * ny)), 1))
-    columns = slice(max(int(left * nx), 0), max(int(np.ceil(right * nx)), 1))
-    part = values[rows, columns]
-    return ink_on(part if values.ndim == 3 else image.cmap(image.norm(part)), bright=0.68)
-
-
 def _clock(m, clock):
     when = getattr(m, "when", None)
     if not when or clock == "none":
@@ -271,23 +206,6 @@ def _scale(m, wanted):
     return length / code, words
 
 
-def _scale_bar(ax, m, scale, high):
-    length, words = scale
-    share = length / (m.extent[1] - m.extent[0])
-    y = 1 - 0.2 / high
-    ink = _ink(ax, 0.95 - share, 0.95, y - 0.25 / high, y + 0.05 / high)
-    ax.plot(
-        [0.95 - share, 0.95],
-        [y, y],
-        transform=ax.transAxes,
-        color=ink,
-        lw=1.8,
-        solid_capstyle="butt",
-        zorder=6,
-    )
-    _write(ax, 0.95 - share / 2, y - 0.06 / high, words, size=10, ha="center", va="top", color=ink)
-
-
 def _circle(ax, m, circle):
     from matplotlib.patches import Circle
 
@@ -301,21 +219,3 @@ def _circle(ax, m, circle):
     radius = float(_length(m, circle.pop("radius")))
     look = dict(fill=False, edgecolor="white", linestyle="--", linewidth=1.2, zorder=5)
     ax.add_patch(Circle(place, radius, **look | circle))
-
-
-def _channels(ax, panel):
-    names = panel.label.split(",") if panel.label else panel.fields
-    if len(names) != 3:
-        return _write(ax, 0.05, 0.05, panel.label, size=12)
-    for i, (name, colour) in enumerate(zip(names, ("#ff7a6b", "#74d680", "#7fb2ff"), strict=True)):
-        _write(ax, 0.05, 0.17 - 0.06 * i, name.strip(), size=11.5, color=colour)
-
-
-def _bar(ax, panel, limits, size, high):
-    import matplotlib
-
-    left, width, inches = _BAR
-    words = _write(ax, left + width / 2, (0.13 + inches + 0.05) / high, _words(panel), size=10.5, ha="center")
-    bar = ax.inset_axes((left, 0.13 / high, width, inches / high), zorder=6)
-    colormap, norm = matplotlib.colormaps[panel.colormap], _norm(panel, *limits)
-    fill_bar(bar, colormap, norm, panel.scale, size * width, edge=words.get_color())

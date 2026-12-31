@@ -11,7 +11,7 @@ matplotlib.use("Agg")
 
 from ozymandias import samples  # noqa: E402
 from ozymandias.fields.registry import MissingField  # noqa: E402
-from ozymandias.plots import _apart, ink_on, number_text, ticks, unit_text  # noqa: E402
+from ozymandias.plots import _apart, brightness, ink_on, number_text, ticks, unit_text  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -167,7 +167,7 @@ def test_text_is_dark_on_bright_images_and_has_no_outline(rows):
         flat = replace(rows[0][0], data={"n_H": np.full((40, 40), value)}, units={"n_H": "cm**-2"})
         ax = oz.picture(flat, "n_H:magma:lin:0:100").axes[0]
         assert {t.get_color() for t in ax.texts} == {ink} and not any(t.get_path_effects() for t in ax.texts)
-    assert ink_on([[1, 1, 1]]) != ink_on([[0, 0, 0]])
+    assert ink_on(brightness([[1, 1, 1]])) != ink_on(brightness([[0, 0, 0]]))
 
 
 def test_style_and_plots(caplog):

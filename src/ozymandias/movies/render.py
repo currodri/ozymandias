@@ -14,9 +14,9 @@ from pathlib import Path
 import numpy as np
 
 from ..parallel import num_threads, thread_map
-from .figure import _TIMES, Panel, Style, extremes, images, time_unit
+from .figure import _TIMES, Panel, Style, extremes, images, text_colours, time_unit
 from .frames import Saved, Snapshots
-from .worker import work
+from .worker import arguments, work
 
 
 def ffmpeg():
@@ -49,12 +49,8 @@ def make_movie(source, panels, out, columns=None, first=None, last=None, every=1
     out = Path(out).expanduser()
     if out.suffix not in (".mp4", ".gif"):
         raise ValueError(f"write a .mp4 or .gif file, not {out.name!r}")
-    if style.get("layout", "bars") not in ("bars", "full"):
-        raise ValueError("layout must be 'bars' or 'full'")
     if style.get("clock", "auto") not in ("auto", "redshift", "time", "none"):
         raise ValueError("clock must be 'auto', 'redshift', 'time' or 'none'")
-    if style.get("background", "white") not in ("white", "black"):
-        raise ValueError("background must be 'white' or 'black'")
     unknown = set(style) - {f.name for f in dataclasses.fields(Style)} | set(style) & {"start"}
     if unknown:
         raise ValueError(f"unknown movie option {', '.join(sorted(unknown))}")
@@ -105,6 +101,8 @@ def make_movie(source, panels, out, columns=None, first=None, last=None, every=1
             (moment, lim, folder / f"frame_{moment[0]:05d}.png")
             for moment, lim in zip(moments, limits, strict=True)
         ]
+        look = np.unique(np.linspace(0, len(tasks) - 1, 5).round().astype(int))
+        job["inks"] = text_colours(arguments(job, *tasks[i][:2]) for i in look)
         todo = [t for t in tasks if not (resume and t[2].is_file())]
         _run(job, todo, count, Path(temporary), progress)
         return _encode([t[2] for t in tasks], out, fps, Path(temporary), bool(frames))

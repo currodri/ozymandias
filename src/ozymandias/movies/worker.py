@@ -7,11 +7,16 @@ from pathlib import Path
 from .figure import draw
 
 
-def work(job, tasks, tick):
+def arguments(job, moment, limits):
+    """What ``draw`` needs for one frame, apart from the colours of the texts."""
     sources = job["sources"]
+    rows = [(n, None if k is None else sources[n][k]) for n, k in zip(sources, moment, strict=True)]
+    return rows, job["panels"], limits, job["style"], job["columns"], job["aspect"]
+
+
+def work(job, tasks, tick):
     for moment, limits, file in tasks:
-        rows = [(n, None if k is None else sources[n][k]) for n, k in zip(sources, moment, strict=True)]
-        fig = draw(rows, job["panels"], limits, job["style"], job["columns"], job["aspect"])
+        fig = draw(*arguments(job, moment, limits), job["inks"])
         temporary = file.with_suffix(".part")
         fig.savefig(temporary, format="png", dpi=job["style"].dpi, facecolor=fig.get_facecolor())
         temporary.replace(file)
