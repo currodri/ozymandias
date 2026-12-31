@@ -1,8 +1,15 @@
-"""Draw the pictures of the first page: python docs/images/make.py  (needs a GPU for the viewer)
+"""Draw the pictures of the first page.
 
-The galaxy is the sample one with a finer mesh and gas wound along its arms, so that it can be shown large.
+python docs/images/make.py sample                                   (needs a GPU for the viewer)
+python docs/images/make.py cloud OUTPUT
+python docs/images/make.py views OUTPUT CATALOGUE NAME FOLDER       (once for each run of NUT, on a cluster)
+python docs/images/make.py nut FOLDER
+
+The sample is the galaxy of the tutorial with a finer mesh and gas wound along its arms. The cloud and NUT are
+simulations whose outputs are not public.
 """
 
+import sys
 import tempfile
 from dataclasses import replace
 from pathlib import Path
@@ -20,7 +27,6 @@ from scipy.ndimage import map_coordinates
 import ozymandias as oz
 from ozymandias import samples
 from ozymandias.samples.writer import write_ramses
-from ozymandias.viewer import Look, Scene, View
 
 HERE = Path(__file__).parent
 NIGHT = "#14110f"
@@ -84,14 +90,15 @@ def bare(name, image, **options):
     plt.close(fig)
 
 
-def mesh(name, ds, middle, width):
-    """The cells cut by the plane of the disc, each drawn as a square coloured by its density."""
+def mesh(name, ds, middle, width, field="density", limits=(0.02, 12), unit="kpc"):
+    """The cells cut by a plane, each drawn as a square coloured by its density."""
     fig = plt.figure(figsize=(6, 3.6), facecolor=NIGHT)
     ax = fig.add_axes((0, 0, 1, 1))
-    cells = ds.cells(ds.sphere(middle, (width, "kpc")))
-    x, size, density = (np.asarray(cells[f].d) for f in ("position", "dx", "density"))
+    cells = ds.cells(ds.sphere(middle, (width, unit)))
+    x, size, density = (np.asarray(cells[f].d) for f in ("position", "dx", field))
+    width = float(ds.length((width, unit)))
     cut = (x[:, 2] - size / 2 <= middle[2]) & (middle[2] < x[:, 2] + size / 2)
-    colors = SAND(LogNorm(0.02, 12)(density[cut]))
+    colors = SAND(LogNorm(*limits)(density[cut]))
     for (a, b, _), s, color in zip(x[cut], size[cut], colors, strict=True):
         ax.add_patch(Rectangle((a - s / 2, b - s / 2), s, s, facecolor=color, edgecolor=NIGHT, lw=0.5))
     ax.set(xlim=middle[0] + np.array([-0.5, 0.5]) * width, ylim=middle[1] + np.array([-0.3, 0.3]) * width)
@@ -100,46 +107,85 @@ def mesh(name, ds, middle, width):
     plt.close(fig)
 
 
-def main():
+def sample():
+    from ozymandias.viewer import Look, Scene, View
+
     with tempfile.TemporaryDirectory() as folder:
         ds = oz.load(galaxy(Path(folder)))
-        print(ds, len(ds.cells()))
-        center = tuple(ds.center)
-        look = Look("density", colormap="sand", limits=(0.04, 22), strength=260, box=False,
-                    curve=((0, 0), (0.25, 0.01), (0.6, 0.22), (1, 1)),
-                    background=(20 / 255, 17 / 255, 15 / 255))  # fmt: skip
-        scene = Scene(ds, look)
-        scene.save(Path(folder) / "hero.png", View(center, 24, (-0.35, 0.75, -0.55), (0, 0, 1)), (2400, 1100))
-        Image.open(Path(folder) / "hero.png").convert("RGB").save(
-            HERE / "hero.jpg", quality=84, optimize=True
+        look = Look(
+            "velocity_y", weight="density", colormap="RdBu_r", log=False, units="km/s", limits=(-210, 210),
+            strength=0, box=False, surface={"value": 1.2}, background=(20 / 255, 17 / 255, 15 / 255),
+        )  # fmt: skip
+        view = View(tuple(ds.center), 25, (-0.3, 0.75, -0.6), (0, 0, 1))
+        Scene(ds, look).save(HERE / "card_viewer.png", view, (720, 432))
+
+
+def cloud(output):
+    ds = oz.load(output)
+    ds.define("n_H", "0.76 * density / m_p", "cm**-3")
+    cells = ds.cells()
+    peak = np.array([cells[a][np.argmax(cells["density"])].d for a in "xyz"])
+    gas = ds.cells(frame=ds.frame(peak))
+    view = dict(width=(0.9, "pc"), resolution=600)
+    maps = [gas.project("n_H", los=los, **view) for los in ("x", "y")]
+    fig = oz.picture([maps], ["hydrogen [cm**-2]=n_H:magma:log:4e21:3e23"] * 2, size=4)
+    fig.savefig(HERE / "cloud.png")
+    Image.open(HERE / "cloud.png").convert("RGB").save(HERE / "cloud.jpg", quality=90, subsampling=0)
+    (HERE / "cloud.png").unlink()
+    mesh("card_mesh.png", ds, peak, 0.42, "n_H", (3e2, 1e6), "pc")
+    view = dict(width=((0.8, 0.48), "pc"), resolution=(720, 432), los="y")
+    steep = ds.cells(ds.sphere(peak, (0.55, "pc"))).project(
+        "dot(grad(density), rhat) / density", weight="density", depth=(0.05, "pc"), **view
+    )
+    steep = next(iter(steep.data.values()))
+    top = np.nanpercentile(np.abs(steep), 95)
+    bare("card_gradients.png", np.nan_to_num(steep), vmin=-top, vmax=top, cmap=DUSK)
+    away = np.array([0.45, -0.35, 0.12])
+    camera = oz.Perspective(peak + away, -away, (0, 0, 1), 75, (720, 432), samples=2)
+    sky = cells.trace(camera, "n_H")["n_H"].to("cm**-2").d
+    bare("card_rays.png", sky, norm=LogNorm(*np.percentile(sky, (15, 99.8))), cmap=SAND)
+
+
+def views(output, catalogue, name, folder):
+    """Hydrogen of the main galaxy, turned about a line in its disc."""
+    ds = oz.load(output)
+    ds.define("n_H", "0.76 * density / m_p", "cm**-3")
+    galaxies = oz.open_catalog(catalogue).galaxies
+    centre = galaxies["position"][np.argmax(galaxies["mass.stellar"])].to("code_length").d
+    core, dense = ds.sphere(centre, (2.5, "kpc")), "n_H > 1 * unit('cm**-3')"
+    gas = ds.cells(core).where(dense)
+    motion = [gas.mean(f"velocity_{k}", weight="density * volume").to_value("km/s") for k in "xyz"], "km/s"
+    gas = ds.cells(core, frame=ds.frame(centre, bulk_velocity=motion)).where(dense)
+    spin = "density * volume * cross(offset, velocity - bulk_velocity)"
+    axis = np.array([gas.sum(f"({spin})[{i}]").d for i in range(3)])
+    axis /= np.linalg.norm(axis)
+    side = np.cross(axis, [1, 0, 0])
+    side /= np.linalg.norm(side)
+    gas = ds.cells(ds.sphere(centre, (24, "kpc")), frame=ds.frame(centre, axis=axis))
+    width = (30, 13.75) if name == "late" else (17.45, 8)
+    for degrees in (0, 35, 60):
+        los = np.cos(np.radians(degrees)) * axis + np.sin(np.radians(degrees)) * side
+        view = dict(los=los, up=axis if degrees else None, width=(width, "kpc"), resolution=(2400, 1100))
+        m = gas.project("n_H", **view)["n_H"].to_value("cm**-2")
+        low, high = np.percentile(m[m > 0], (12, 99.9))
+        plt.imsave(
+            Path(folder) / f"{name}_tilt{degrees}.png", SAND(LogNorm(low, high)(np.maximum(m, low)))[::-1]
         )
-        scene.look = Look("velocity_y", weight="density", colormap="RdBu_r", log=False, units="km/s",
-                          limits=(-210, 210), strength=0, box=False, surface={"value": 1.2},
-                          background=look.background)  # fmt: skip
-        scene.save(HERE / "card_viewer.png", View(center, 25, (-0.3, 0.75, -0.6), (0, 0, 1)), (720, 432))
-        gas = ds.cells(ds.sphere(ds.center, (14, "kpc")))
-        ds.define("n_H", "0.76 * density / m_p", "cm**-3")
-        view = dict(width=((20, 12), "kpc"), resolution=(720, 432))
-        m = gas.project("n_H", los=[0.3, -0.6, 1], **view)["n_H"].to("cm**-2").d
-        bare("card_maps.png", m, norm=LogNorm(4e19, 1.5e22), cmap=SAND)
-        frames = []
-        for angle in (0.2, 0.75, 1.3):
-            los, width = [0, -np.sin(angle), np.cos(angle)], ((235 / 30, 432 / 30), "kpc")
-            frame = gas.project("n_H", los=los, width=width, resolution=(235, 432))
-            frames += [frame["n_H"].to("cm**-2").d, np.full((432, 7), np.nan)]
-        bare("card_movies.png", np.hstack(frames[:-1]), norm=LogNorm(4e19, 1.5e22), cmap=SAND)
-        mesh("card_mesh.png", ds, ds.center + np.array([-4.6, -2.2, 0]), 2.6)
-        swirl = gas.where("abs(dot(offset, axis)) < 0.05 * unit('kpc')")
-        g = swirl.project("dot(grad(density), rhat) / density", weight="density", los="z", **view)
-        g = next(iter(g.data.values()))
-        top = np.nanpercentile(np.abs(g), 98)
-        bare("card_gradients.png", g, vmin=-top, vmax=top, cmap=DUSK)
-        camera = oz.Perspective(
-            ds.center + np.array([9.0, 0.2, 1.6]), (-1, 0, -0.2), (0, 0, 1), 95, (720, 432), samples=2
-        )
-        sky = ds.cells().trace(camera, "n_H")["n_H"].to("cm**-2").d
-        bare("card_rays.png", sky, norm=LogNorm(1e20, 6e22), cmap=SAND)
+
+
+def nut(folder):
+    late = [Image.open(Path(folder) / f"late_tilt{d}.png").convert("RGB") for d in (0, 35, 60)]
+    hero = Image.new("RGB", (2400, 1100), NIGHT)
+    hero.paste(late[1], (420, 0))  # beside the title
+    hero.save(HERE / "hero.jpg", quality=86, optimize=True)
+    card = Image.new("RGB", (720, 432), NIGHT)
+    for i, image in enumerate(late):
+        card.paste(image.crop((905, 60, 1450, 1060)).resize((235, 432)), (242 * i, 0))
+    card.save(HERE / "card_movies.png")
+    early = Image.open(Path(folder) / "early_tilt0.png").convert("RGB")
+    early.crop((400, 50, 2000, 1010)).resize((720, 432)).save(HERE / "card_maps.png")
 
 
 if __name__ == "__main__":
-    main()
+    what, *arguments = sys.argv[1:]
+    {"sample": sample, "cloud": cloud, "views": views, "nut": nut}[what](*arguments)

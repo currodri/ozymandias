@@ -79,6 +79,8 @@ div.oz-hero-text.container { max-width: 34rem; margin: 0; padding: 0; }
 .bd-content .sd-card .sd-card-text { color: var(--pst-color-text-muted); font-size: 0.95rem; }
 .bd-content .sd-card .sd-card-img-top { aspect-ratio: 5 / 3; object-fit: cover; border-radius: 0; background: var(--oz-night); }
 
+.bd-content .sd-card.oz-wide .sd-card-img-top { aspect-ratio: 2 / 1; }
+
 /* Grids line up with the headings */
 .bd-article .sd-container-fluid { padding-left: 0; padding-right: 0; }
 .bd-article .sd-container-fluid > .sd-row { margin-left: calc(-0.5 * var(--sd-gutter-x)); margin-right: calc(-0.5 * var(--sd-gutter-x)); }

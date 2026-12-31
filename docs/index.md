@@ -31,7 +31,7 @@ Tutorials
 ::::
 :::::
 
-[Gas of a sample galaxy with a spiral pattern added, 5.7 million cells, drawn by the 3D viewer.]{.oz-caption}
+[Hydrogen in NUT, a cosmological zoom of one galaxy, at z = 1.5: 30 kpc across.]{.oz-caption}
 
 ## What it does
 
@@ -85,6 +85,31 @@ Volumes, surfaces, slices and particles in a window that follows the mouse.
 :link-type: doc
 
 Turn snapshots or RAMSES movie maps into films, find halos and link them in time.
+:::
+::::
+
+## From galaxies to collapsing clouds
+
+::::{grid} 1 1 2 2
+:gutter: 3
+
+:::{grid-item-card} A galaxy with cosmic rays and radiation
+:img-top: images/nut_gas.jpg
+:img-alt: Stars, hydrogen and temperature of the galaxy NUT, face-on and edge-on
+:link: tutorials/nut
+:link-type: doc
+:class-card: oz-wide
+
+NUT at z = 3.15: stars, hydrogen and temperature, face-on and edge-on. Its page has the code of every figure.
+:::
+:::{grid-item-card} A collapsing cloud
+:img-top: images/cloud.jpg
+:img-alt: Hydrogen around the densest point of a collapsing cloud, from two sides
+:link: maps_and_profiles
+:link-type: doc
+:class-card: oz-wide
+
+The densest point of a cloud and the filaments that feed it, from two sides. Six levels of refinement in one map.
 :::
 ::::
 
