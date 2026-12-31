@@ -4,8 +4,10 @@ Fast, modular analysis of [RAMSES](https://github.com/ramses-organisation/ramses
 with your own field definitions, maps, profiles, gradients, gravity, ray-tracing (also on GPUs), catalogues, halo
 finders, merger trees, movies and a 3D viewer.
 
-**Version 2 has not been released yet.** The Fortran version is on the `master` branch;
-[this](https://github.com/currodri/ozymandias/blob/v2/docs/migration.md) is what changed.
+**[Documentation](https://currodri.github.io/ozymandias/)**
+
+Version 3 is not on PyPI yet. The Fortran version is on the `master` branch;
+[this](https://currodri.github.io/ozymandias/migration.html) is what changed.
 
 ```bash
 pip install "ozymandias-ramses[movies,viewer] @ git+https://github.com/currodri/ozymandias@v2"
@@ -36,18 +38,18 @@ cells.eval("-grad(pressure) / density", "cm/s**2")
 cells.trace(oz.Healpix(64), "density")        # all-sky column density
 ```
 
-Start with the [tutorial](https://github.com/currodri/ozymandias/blob/v2/docs/tutorials/galaxy.md). Guides: [reading](https://github.com/currodri/ozymandias/blob/v2/docs/reading.md),
-[defining fields](https://github.com/currodri/ozymandias/blob/v2/docs/fields.md),
-[maps and profiles](https://github.com/currodri/ozymandias/blob/v2/docs/maps_and_profiles.md),
-[neighbours, gradients and gravity](https://github.com/currodri/ozymandias/blob/v2/docs/neighbours_and_gravity.md),
-[rays](https://github.com/currodri/ozymandias/blob/v2/docs/rays.md),
-[GPUs](https://github.com/currodri/ozymandias/blob/v2/docs/gpu.md),
-[catalogues and stored results](https://github.com/currodri/ozymandias/blob/v2/docs/catalogues.md),
-[halo finders and merger trees](https://github.com/currodri/ozymandias/blob/v2/docs/halos.md),
-[movies](https://github.com/currodri/ozymandias/blob/v2/docs/movies.md),
-[3D viewer](https://github.com/currodri/ozymandias/blob/v2/docs/viewer.md),
-[exports](https://github.com/currodri/ozymandias/blob/v2/docs/exports.md),
-[extending it](https://github.com/currodri/ozymandias/blob/v2/docs/extending.md).
+Start with the [tutorial](https://currodri.github.io/ozymandias/tutorials/galaxy.html). Guides: [reading](https://currodri.github.io/ozymandias/reading.html),
+[defining fields](https://currodri.github.io/ozymandias/fields.html),
+[maps and profiles](https://currodri.github.io/ozymandias/maps_and_profiles.html),
+[neighbours, gradients and gravity](https://currodri.github.io/ozymandias/neighbours_and_gravity.html),
+[rays](https://currodri.github.io/ozymandias/rays.html),
+[GPUs](https://currodri.github.io/ozymandias/gpu.html),
+[catalogues and stored results](https://currodri.github.io/ozymandias/catalogues.html),
+[halo finders and merger trees](https://currodri.github.io/ozymandias/halos.html),
+[movies](https://currodri.github.io/ozymandias/movies.html),
+[3D viewer](https://currodri.github.io/ozymandias/viewer.html),
+[exports](https://currodri.github.io/ozymandias/exports.html),
+[extending it](https://currodri.github.io/ozymandias/extending.html).
 
 ## Tests
 

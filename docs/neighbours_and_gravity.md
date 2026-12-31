@@ -36,7 +36,7 @@ Name your masses, then use them. Install with `pip install "ozymandias-ramses[gr
 ```python
 ds.source("gas", ds.cells(), "density * volume")
 ds.source("stars", ds.particles("star"), "mass", softening=(20, "pc"))
-ds.source("sinks", positions, masses, softening=(5, "pc"))      # plain arrays
+ds.source("sinks", positions, masses, softening=(5, "pc"))  # plain arrays
 gas.eval("accel('gas', 'stars')", "cm/s**2")
 gas.eval("0.5 * norm(velocity)**2 + potential('gas', 'stars')")
 ```

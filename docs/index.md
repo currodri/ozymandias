@@ -1,63 +1,182 @@
+---
+html_theme.sidebar_secondary.remove: true
+---
+
 # Ozymandias
 
-Fast analysis of [RAMSES](https://github.com/ramses-organisation/ramses) simulations in Python: 1D, 2D and 3D,
-RAMSES and mini-ramses, on laptops and large servers.
+:::::{container} oz-hero
+::::{container} oz-hero-text
+[Analysis of RAMSES simulations in Python]{.oz-kicker}
 
+[Look on every cell.]{.oz-title}
+
+From raw outputs to maps, gradients, halos and movies, in one, two or three dimensions. You define the physics;
+Ozymandias does the reading, the geometry and the arithmetic.
+
+```{button-ref} install
+:ref-type: doc
+:color: primary
+:class: oz-button
+
+Get started
+```
+```{button-ref} tutorials/index
+:ref-type: doc
+:color: light
+:outline:
+:class: oz-button
+
+Tutorials
+```
+::::
+:::::
+
+[Gas of a sample galaxy with a spiral pattern added, 5.7 million cells, drawn by the 3D viewer.]{.oz-caption}
+
+## What it does
+
+::::{grid} 1 2 2 3
+:gutter: 3
+
+:::{grid-item-card} Maps at any angle
+:img-top: images/card_maps.png
+:img-alt: Maps at any angle
+:link: maps_and_profiles
+:link-type: doc
+
+Any field or expression, seen from any direction. The mass in the map is the mass in the cells.
+:::
+:::{grid-item-card} Reads only what it needs
+:img-top: images/card_mesh.png
+:img-alt: Reads only what it needs
+:link: reading
+:link-type: doc
+
+Ask for a region and only the files that hold it are opened, for uniform or refined meshes.
+:::
+:::{grid-item-card} Gradients across levels
+:img-top: images/card_gradients.png
+:img-alt: Gradients across levels
+:link: neighbours_and_gravity
+:link-type: doc
+
+`grad`, `div`, `curl` and neighbour statistics on any field, exact for linear fields at level changes.
+:::
+:::{grid-item-card} Rays from anywhere
+:img-top: images/card_rays.png
+:img-alt: Rays from anywhere
+:link: rays
+:link-type: doc
+
+Parallel, perspective and all-sky cameras, with emission and absorption, on CPU or GPU.
+:::
+:::{grid-item-card} A 3D viewer
+:img-top: images/card_viewer.png
+:img-alt: A 3D viewer
+:link: viewer
+:link-type: doc
+
+Volumes, surfaces, slices and particles in a window that follows the mouse.
+:::
+:::{grid-item-card} Movies and halos
+:img-top: images/card_movies.png
+:img-alt: Movies and halos
+:link: movies
+:link-type: doc
+
+Turn snapshots or RAMSES movie maps into films, find halos and link them in time.
+:::
+::::
+
+## Your physics, in your words
+
+::::{grid} 1 1 2 2
+:gutter: 4
+
+:::{grid-item}
+There is no built-in temperature or Mach number, so no assumption is hidden from you. Write an expression with its
+unit; it then works in every map, profile, filter and ray.
+
+- Units are checked when you define a field, before any data is read.
+- Definitions fit in a small file that you can share with a paper.
+- Stored results remember the definitions that made them.
+
+[Defining your own fields](fields.md)
+:::
+:::{grid-item}
 ```python
 import ozymandias as oz
 
-ds = oz.load("output_00017")
-gas = ds.cells(ds.sphere(ds.center, (20, "kpc")))       # reads only the files it needs
-ds.define("mass", "density * volume", "Msun")           # what you need, in your words
-gas.project("density", los=[1, 2, 3])["density"].to("g/cm**2")
-gas.profile("radius", "density", weight="mass")
-gas.eval("-grad(pressure) / density", "cm/s**2")
+ds = oz.load("galaxy/output_00001")
+gas = ds.cells(ds.sphere(ds.center, (15, "kpc")))
+
+ds.define("mass", "density * volume", "Msun")
+ds.define("push", "-grad(pressure) / density", "cm/s**2")
+
+gas.project("density", los=[1, 2, 3])
+gas.profile("radius", "norm(push)", weight="mass")
+```
+:::
+::::
+
+## Measured speeds
+
+::::{grid} 1 2 4 4
+:gutter: 3
+:class-container: oz-speeds
+
+:::{grid-item}
+:class: oz-speed
+
+[0.23]{.oz-value} [s]{.oz-unit}
+
+to read 2.1 million cells from 128 files. yt takes 1.33 s and pynbody 1.77 s.
+:::
+:::{grid-item}
+:class: oz-speed
+
+[0.10]{.oz-value} [s]{.oz-unit}
+
+for a 1024-pixel column density map of 0.83 million cells. yt takes 0.18 s.
+:::
+:::{grid-item}
+:class: oz-speed
+
+[0.05]{.oz-value} [s]{.oz-unit}
+
+for the gradient of a field on 0.83 million refined cells.
+:::
+:::{grid-item}
+:class: oz-speed
+
+[29]{.oz-value} [ms]{.oz-unit}
+
+for a million rays through the same cells, on the GPU of a laptop.
+:::
+::::
+
+The first three on 16 cores of a server (AMD EPYC 9555) with files already in memory and code compiled; the last on an
+Apple M4 Max. Conditions and limits are in the
+[benchmarks](https://github.com/currodri/ozymandias/blob/v2/benchmarks/README.md).
+
+## Try it
+
+```bash
+pip install "ozymandias-ramses @ git+https://github.com/currodri/ozymandias@v2"
+ozy sample galaxy                    # a small output to try things on
+ozy info galaxy/output_00001         # what does it contain?
 ```
 
-Three ideas explain most of it:
-
-- **You define the physics.** The package reads raw data and gives you operators: units, gradients, gravity, tables.
-  It has no built-in temperature or Mach number, so no assumption is hidden from you.
-- **One way of doing things.** Every map, profile, histogram, ray and filter takes any field or expression.
-- **Results you can trace.** Kernels are tested against exact solutions, and stored results remember how they were made.
-
-New here? [Install it](install.md), then follow the [3D tutorial](tutorials/galaxy.md). It needs no data of your own.
-Coming from the Fortran version? Read [what changed](migration.md).
+Then follow the [3D tutorial](tutorials/galaxy.md), or see [what changes](migration.md) if you used the Fortran version.
 
 ```{toctree}
-:maxdepth: 1
-:caption: Start
+:hidden:
+:maxdepth: 2
 
-install
-tutorials/galaxy
-tutorials/vortex
-tutorials/tube
-gallery
-migration
-```
-
-```{toctree}
-:maxdepth: 1
-:caption: Guides
-
-reading
-fields
-maps_and_profiles
-neighbours_and_gravity
-rays
-gpu
-catalogues
-halos
-exports
-movies
-viewer
-```
-
-```{toctree}
-:maxdepth: 1
-:caption: Reference
-
-recipes
-api
-extending
+Install <install>
+Tutorials <tutorials/index>
+User guide <guide>
+Gallery <gallery>
+Reference <reference>
+From Fortran <migration>
 ```

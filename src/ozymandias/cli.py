@@ -169,7 +169,9 @@ def main(argv=None):
     p.add_argument("kind", nargs="+", choices=("tube", "vortex", "galaxy"), help="1D, 2D and 3D")
     p.add_argument("--folder", default=".", help="where to put them (default here)")
     p.set_defaults(run_command=sample)
-    p = commands.add_parser("convert-settings", help="turn an ozy_settings.py of version 1 into a TOML file")
+    p = commands.add_parser(
+        "convert-settings", help="turn an ozy_settings.py of the Fortran version into a TOML file"
+    )
     p.add_argument("settings")
     p.add_argument("-o", "--out", help="file to write (default: show it)")
     p.set_defaults(run_command=convert_settings)

@@ -2,7 +2,7 @@
 
 Python 3.11 or later on Linux or macOS. Nothing is compiled when installing.
 
-Version 2 is not on PyPI yet. Until then, install it from its branch, in an environment without version 1:
+Version 3 is not on PyPI yet. Until then, install it from its branch, in an environment without the Fortran version:
 
 ```bash
 python -m venv ozy && source ozy/bin/activate

@@ -46,16 +46,16 @@ Cells smaller than a pixel are replaced by the average of their parent; `detail=
 ```python
 from ozymandias.viewer import Look, Path3D, Scene, View
 
-scene = Scene(ds)                                  # or Scene(ds, region=ds.sphere(center, (20, "pc")))
+scene = Scene(ds)  # or Scene(ds, region=ds.sphere(center, (20, "pc")))
 scene.look = Look("velocity_z", weight="density", colormap="RdBu_r", log=False, limits=(-5, 5), units="km/s")
 scene.zoom_to(center, (10, "pc"))
 scene.save("cloud.png", size=(3840, 2160))
-scene.numbers()                                    # the values behind the image, with units
+scene.numbers()  # the values behind the image, with units
 
 scene.look = scene.look.change(surface={"value": 1e4}, slice={"normal": (0, 0, 1), "position": 0.1})
 scene.add_particles("star", by="mass", log=True)
 scene.add_points("mine", x, color="red", size=6)
-scene.show()                                       # a window with all this
+scene.show()  # a window with all this
 ```
 
 ## Flights

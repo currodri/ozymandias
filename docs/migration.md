@@ -1,6 +1,6 @@
-# From version 1
+# From the Fortran version
 
-Version 1 is the Fortran library on the `master` branch, imported as `ozy`. Version 2 is imported as `ozymandias`, needs no
+The Fortran library is on the `master` branch and is imported as `ozy`. Version 3 is imported as `ozymandias`, needs no
 compiler, and shares no code with it. Install them in separate environments.
 
 ## What you need to do
@@ -19,7 +19,7 @@ compiler, and shares no code with it. Install them in separate environments.
 
 ## The same thing in both
 
-| Version 1 | Version 2 |
+| Fortran version | Version 3 |
 |---|---|
 | `ozy.Snapshot(path)` | `ds = oz.load(path)` |
 | `ozy.load("ozy_00035.hdf5")` | `cat = oz.open_catalog("ozy_00035.hdf5")` |
@@ -39,12 +39,12 @@ compiler, and shares no code with it. Install them in separate environments.
 | results saved into the catalogue | `oz.Store("results.h5")` |
 
 `gas` stands for `ds.cells(region, frame=ds.frame(center, axis=L, bulk_velocity=v))`. The frame gives `radius`, `rhat`,
-`axis` and the directions `"faceon"` and `"edgeon"` their meaning. Set it yourself: version 1
+`axis` and the directions `"faceon"` and `"edgeon"` their meaning. Set it yourself: the Fortran version
 took the velocity and angular momentum of the galaxy for this, unless told otherwise.
 
 ## Names
 
-| Version 1 | Version 2 |
+| Fortran version | Version 3 |
 |---|---|
 | `gas/density`, `star/mass` | `density` on `ds.cells()`, `mass` on `ds.particles("star")` |
 | `r_sphere`, `d_euclid` | `radius` |
@@ -56,9 +56,9 @@ took the velocity and angular momentum of the galaxy for this, unless told other
 
 ## Numbers that will differ
 
-These are errors of version 1, found by reading its source. Version 2 is tested against exact solutions instead.
+These are errors of the Fortran version, found by reading its source. Version 3 is tested against exact solutions instead.
 
-| In version 1 | Effect |
+| In the Fortran version | Effect |
 |---|---|
 | Gradients beside cells of the same level | 1.5 times too small, and with the opposite sign. Ratios of a gradient to gravity keep the factor of 1.5 |
 | `kinetic_energy` | uses the speed instead of its square |
@@ -69,7 +69,7 @@ These are errors of version 1, found by reading its source. Version 2 is tested 
 
 If a published result rests on one of these, repeat it before you compare.
 
-## Not in version 2
+## Not in version 3
 
 The plotting functions (`plot_single_galaxy_projection` and others) have no counterpart: maps are arrays with units for
 Matplotlib, and `examples/projection_modes.py` is a start. The cubic interpolation of cooling tables and the

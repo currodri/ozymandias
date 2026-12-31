@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="Ozymandias">
+  <g fill="none" stroke="#f1e6d6" stroke-width="3" stroke-linejoin="round">
+    <rect x="4" y="4" width="40" height="40" rx="3"/>
+    <path d="M24 4v40M4 24h40"/>
+    <path d="M34 4v20M24 14h20" stroke-width="2.2"/>
+  </g>
+  <rect x="25.5" y="15" width="7.5" height="7.5" fill="#f2a65a"/>
+  <rect x="5.5" y="25.5" width="17" height="17" fill="#f2a65a" opacity=".35"/>
+</svg>

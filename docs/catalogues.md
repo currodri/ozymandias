@@ -2,9 +2,9 @@
 
 ```python
 cat = oz.open_catalog("Groups/ozy_00035.hdf5")
-cat.galaxies["mass.stellar"].to("Msun")              # columns, with units
-big = cat.galaxies[cat.galaxies["npart"] > 1000]     # rows, by mask or index
-big.members(0)                                       # identifiers of the particles of one object
+cat.galaxies["mass.stellar"].to("Msun")  # columns, with units
+big = cat.galaxies[cat.galaxies["npart"] > 1000]  # rows, by mask or index
+big.members(0)  # identifiers of the particles of one object
 cat.info["redshift"], cat.halos.keys()
 ```
 
@@ -20,18 +20,18 @@ The format is recognised from the content. Column names are those of the file, o
 ## Stored profiles, histograms and flows
 
 ```python
-stored = cat.galaxies.results[33]["profiles"]        # galaxy in row 33: name -> result
+stored = cat.galaxies.results[33]["profiles"]  # galaxy in row 33: name -> result
 profile = stored["r_sphere|none|sphere"]
 profile.settings, profile["xdata"]
 ```
 
 ## HaloMaker's unit of length
 
-HaloMaker takes positions to be in Mpc from the centre of the box. Some versions, among them the one used with version 1 of
+HaloMaker takes positions to be in Mpc from the centre of the box. Some versions, among them the one used with the Fortran version of
 Ozymandias, were given fractions of the box instead. Say which when the positions do not tell:
 
 ```python
-halos = oz.open_catalog("tree_bricks035", ds=ds, lengths="box").halos     # ds: the matching output
+halos = oz.open_catalog("tree_bricks035", ds=ds, lengths="box").halos  # ds: the matching output
 halos = oz.open_catalog("tree_bricks035", lengths="Mpc").halos
 ```
 
@@ -43,12 +43,12 @@ This was checked against the particles of two cosmological outputs: the farthest
 radius to 5 digits, and for halos of dark matter alone the mass, kinetic energy and angular momentum of the members agree
 with the file up to one common factor of 1.009 in mass.
 
-## What version 1 got wrong
+## What the Fortran version got wrong
 
 Masses, positions, velocities, **radii** and thus apertures in units of Rvir are right. These columns are not, and
 `open_catalog` corrects them with a warning, listing each change in `cat.corrections`:
 
-| Column | Version 1 says | It is |
+| Column | The file says | It is |
 |---|---|---|
 | `virial_quantities.cvel` | `code_velocity` | km/s, too large by the square root of the box size in Mpc |
 | `virial_quantities.temperature` | `code_temperature` | K, too large by the box size in Mpc |
@@ -63,10 +63,10 @@ Masses, positions, velocities, **radii** and thus apertures in units of Rvir are
 
 ```python
 cat = oz.open_catalog("Trees/tree_file_100.001", lengths="Mpc", bricks="HaloMaker_DM")
-i = cat.tree.row(1, output=100)                 # halo 1 of output 100
-main = cat.halos[cat.tree.main_branch(i)]       # its main progenitors, back in time
+i = cat.tree.row(1, output=100)  # halo 1 of output 100
+main = cat.halos[cat.tree.main_branch(i)]  # its main progenitors, back in time
 main["age"], main["mass"]
-cat.tree.progenitors(i), cat.tree.descendants(i), cat.tree.history(i)      # rows of cat.halos
+cat.tree.progenitors(i), cat.tree.descendants(i), cat.tree.history(i)  # rows of cat.halos
 ```
 
 One table holds the halos of all outputs. Any file of a set opens all of it. Lengths are physical Mpc at the time of each
@@ -87,8 +87,8 @@ Watch out for these errors of TreeMaker:
 ## VELOCIraptor
 
 ```python
-cat = oz.open_catalog("snap_0100.properties.0")      # all numbered files together
-cat.halos["Mass_200crit"], cat.halos["host"]          # host: row of the host halo, or -1
+cat = oz.open_catalog("snap_0100.properties.0")  # all numbered files together
+cat.halos["Mass_200crit"], cat.halos["host"]  # host: row of the host halo, or -1
 cat.halos.members(0, "bound"), cat.halos.members(0, "unbound")
 ```
 
@@ -100,6 +100,7 @@ file marks them wrongly.
 
 ```python
 from ozymandias.catalog import assign, nearest
+
 reach = 0.3 * halos["virial_quantities.radius"].v
 central = assign(galaxies["position"].v, halos["position"].v, reach, rank=stars, host_rank=mvir, width=1.0)
 host = nearest(galaxies["position"].v, halos["position"].v, halos["radius.total"].v, width=1.0)
@@ -114,8 +115,8 @@ A `Store` is one HDF5 file of results, each with a record of how it was made.
 
 ```python
 store = oz.Store("results.h5")
-face = store.run("face-on", gas, "project", "density", los=L, width=(40, "kpc"))   # gas.project(...)
-store.about("face-on")                      # method, arguments, selection, field definitions, snapshot, version
+face = store.run("face-on", gas, "project", "density", los=L, width=(40, "kpc"))  # gas.project(...)
+store.about("face-on")  # method, arguments, selection, field definitions, snapshot, version
 store.save("sample", cat.galaxies[big], note="more than 1000 particles")
 ```
 
@@ -128,7 +129,7 @@ To share the data behind a figure, without the simulation:
 
 ```python
 store.export("figure2.h5", ["face-on"])
-oz.Store("figure2.h5")["face-on"]["density"].to("g/cm**2")       # on another computer
+oz.Store("figure2.h5")["face-on"]["density"].to("g/cm**2")  # on another computer
 ```
 
 The record holds the name of the output folder but not its path. Expressions are kept as you wrote them, so a table given by

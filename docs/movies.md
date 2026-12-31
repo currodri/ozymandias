@@ -17,7 +17,7 @@ A panel is `LABEL [UNIT]=FIELD:COLORMAP:log|lin:MIN:MAX`, where only `FIELD` is 
 from ozymandias.movies import MovieMaps, Panel, Snapshots, make_movie
 
 maps = MovieMaps("run", camera=1)
-maps[12]["dens"].to("g/cm**3")                    # one map, with the units of its own frame
+maps[12]["dens"].to("g/cm**3")  # one map, with the units of its own frame
 maps[12].eval("dens * 0.76 / m_p", "cm**-3")
 
 make_movie(maps, [Panel("dens", limits=(1, 1e4)), "TK"], "run.mp4", sinks=True)
@@ -33,7 +33,10 @@ Fields are [expressions](fields.md) of the maps, and the same field files work. 
 def view(ds):
     return ds.cells().project(["density", "velocity_x", "velocity_y"], weight="density", width=0.5)
 
-make_movie(Snapshots("run/output_*", view), Panel("density", streamlines=("velocity_x", "velocity_y")), "s.mp4")
+
+make_movie(
+    Snapshots("run/output_*", view), Panel("density", streamlines=("velocity_x", "velocity_y")), "s.mp4"
+)
 ```
 
 `view` may return anything `project` or `slice` gives; panels then use the fields in it. Views are computed one
@@ -66,13 +69,13 @@ Drawing four panels takes about 0.2 s per frame and process, nearly all of it in
 
 ## What RAMSES writes
 
-Checked against `amr/movie.f90`. On a real run, v2's own projection of a snapshot agrees with the map that RAMSES
+Checked against `amr/movie.f90`. On a real run, Ozymandias' own projection of a snapshot agrees with the map that RAMSES
 wrote at the same time to 6e-8, the precision of the file.
 
 - `P` is the **total energy density**, not the pressure, and `|v|` is **√ρ·v**.
 - `temp` is T/μ. `dm` and `stars` are masses per pixel. `varNN` has no units here: declare them yourself.
 - Cells are averaged with their mass unless `method_frame` says otherwise: `maps[12].image.weight`.
-- A `y` camera shows x to the right and z upwards. That is a mirror image; v2's `los="y"` is not mirrored.
+- A `y` camera shows x to the right and z upwards. That is a mirror image; our `los="y"` is not mirrored.
 - Units come from the `info` file of the frame, or, without expansion, from an output of the run.
 - Sinks need the position of the camera, which is only in the namelist. It is found in the outputs, or give
   `namelist=`. Moving and turning cameras and perspective are followed.

@@ -42,8 +42,9 @@ than the box also show the other half of cells that cross its edge. Tilted or la
 
 ```python
 h = gas.histogram(["density", "speed"], bins=100, weight="density * volume", log=True)
-p = gas.profile("radius", "speed", bins=30, limits=(0, 20, "kpc"), weight="density * volume",
-                quantiles=[0.16, 0.5, 0.84])
+p = gas.profile(
+    "radius", "speed", bins=30, limits=(0, 20, "kpc"), weight="density * volume", quantiles=[0.16, 0.5, 0.84]
+)
 p["speed"], p.std["speed"], p.quantiles["speed"], p.count
 ```
 
@@ -55,7 +56,7 @@ weights are the volume for cells and 1 for particles. Empty bins are NaN.
 
 ```python
 gas.flux("density", radius=(10, "kpc"), thickness=(1, "kpc"), direction="out")
-gas.flux("density", height=(5, "kpc"), thickness=(1, "kpc"))   # plane across the frame axis
+gas.flux("density", height=(5, "kpc"), thickness=(1, "kpc"))  # plane across the frame axis
 ```
 
 This is the integral of `field * (velocity . normal)` over the layer, divided by its thickness; inflow is

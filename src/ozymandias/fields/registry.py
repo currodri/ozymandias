@@ -324,7 +324,7 @@ _V1_FILTER = re.compile(r"\s*(\w+)\s*/\s*(<=|>=|==|!=|<|>)\s*/\s*([^/]+?)\s*/\s*
 
 
 def condition(text):
-    """Accept Ozymandias v1 filters such as ``temperature/</1e5/K``."""
+    """Accept filters of the Fortran version such as ``temperature/</1e5/K``."""
     match = _V1_FILTER.fullmatch(text)
     if not match:
         return text

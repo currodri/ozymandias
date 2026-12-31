@@ -5,8 +5,8 @@ ds = oz.load("output_00012")
 cat = oz.find_halos(ds.particles("dm"), threshold=178, members=100)
 
 cat.halos["mass"].to("Msun"), cat.halos["virial_radius"].to("kpc"), cat.halos["position"]
-cat.halos.members(0, "particles")            # identifiers of the particles of the first halo
-cat.halos.members(0, "rows")                 # their rows in the table
+cat.halos.members(0, "particles")  # identifiers of the particles of the first halo
+cat.halos.members(0, "rows")  # their rows in the table
 ```
 
 The result is a catalogue like those that `open_catalog` reads, with the column names of HaloMaker. `ID`, `host`,

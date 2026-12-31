@@ -13,7 +13,7 @@ from .halomaker import MPC
 GROUPS = {"halo_data": "halos", "galaxy_data": "galaxies"}
 G = 4.30091e-9  # Mpc (km/s)**2 / Msun
 
-# Numbers that version 1 copied from HaloMaker with the wrong unit or none. HaloMaker had positions in units
+# Numbers copied from HaloMaker with the wrong unit or none. HaloMaker had positions in units
 # of the box and took them for Mpc: what it derived from lengths is off by a power of the box size in Mpc.
 HALOMAKER = {
     "shape.total": (1.0, 0, "code_length"),
@@ -43,7 +43,7 @@ def _unit(attrs):
 
 
 def read(path, correct=True):
-    """Halos, galaxies and stored results of a version 1 catalogue.
+    """Halos, galaxies and stored results of a catalogue of the Fortran version.
 
     Many files give code units to the virial velocity and temperature, energies and angular momentum of
     HaloMaker, which come in other units and partly with the wrong value. That is corrected where the
@@ -61,7 +61,7 @@ def read(path, correct=True):
                 tables[name] = table
     if notes:
         warnings.warn(
-            f"{path.name}: version 1 gave wrong units to some columns copied from HaloMaker; "
+            f"{path.name}: the Fortran version gave wrong units to some columns copied from HaloMaker; "
             "they are corrected, see .corrections",
             stacklevel=3,
         )

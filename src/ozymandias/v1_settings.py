@@ -1,4 +1,4 @@
-"""Settings of Ozymandias 1 (``ozy_settings.py``) as a TOML file. The old file is parsed, never run."""
+"""Settings of the Fortran version (``ozy_settings.py``) as a TOML file. The old file is parsed, never run."""
 
 import ast
 import json
@@ -76,7 +76,7 @@ def convert(path):
         )
     notes.append("colours, labels and limits of plots have no counterpart and were left out")
     key = lambda n: n if re.fullmatch(r"[A-Za-z0-9_-]+", n) else json.dumps(n)  # noqa: E731
-    lines = [f"# From {path.name} of Ozymandias 1", "[hydro]", "fields = ["]
+    lines = [f"# From {path.name} of the Fortran version of Ozymandias", "[hydro]", "fields = ["]
     lines += [f"    {json.dumps(n)}," for n in fields] + ["]"]
     if units:
         lines += ["[hydro.units]"] + [f"{key(n)} = {json.dumps(u)}" for n, u in units.items()]

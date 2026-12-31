@@ -3,8 +3,8 @@
 Ray-tracing (`trace` and `radiate`) can run on a GPU. Everything else runs on the CPU.
 
 ```python
-gas.trace(camera, "density", backend="gpu")     # whichever GPU works, or an error saying why none does
-gas.trace(camera, "density", backend="auto")    # the GPU when there are enough rays, else the CPU
+gas.trace(camera, "density", backend="gpu")  # whichever GPU works, or an error saying why none does
+gas.trace(camera, "density", backend="auto")  # the GPU when there are enough rays, else the CPU
 ```
 
 `OZY_BACKEND=auto` changes the default, which is `"cpu"`.

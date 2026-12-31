@@ -7,8 +7,8 @@ geometry and operators; what a "temperature" is remains your decision.
 ds.define("speed", "norm(velocity)", units="km/s")
 cells = ds.cells(ds.sphere(center, (20, "kpc")))
 cells["speed"]
-cells.eval("density * volume", "Msun").sum()          # without naming it
-hot = cells.where("speed > 100 * unit('km/s')")       # filter
+cells.eval("density * volume", "Msun").sum()  # without naming it
+hot = cells.where("speed > 100 * unit('km/s')")  # filter
 ```
 
 Units are checked when a field is defined, before any data is read.

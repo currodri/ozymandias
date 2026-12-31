@@ -7,8 +7,8 @@ or a filtered part; space without cells is empty.
 import ozymandias as oz
 
 gas = ds.cells(ds.sphere(center, (30, "kpc")))
-sky = gas.trace(oz.Healpix(256, position=sun), "density")          # column in every direction
-sky["density"].to("g/cm**2")                                       # ring order, as healpy expects
+sky = gas.trace(oz.Healpix(256, position=sun), "density")  # column in every direction
+sky["density"].to("g/cm**2")  # ring order, as healpy expects
 ```
 
 `examples/projection_modes.py` draws every kind of view of one output, as a figure to compare and a script to copy.
@@ -29,10 +29,10 @@ For plain column maps `project` is exact. Large images can use a [GPU](gpu.md).
 ## What to do along the rays
 
 ```python
-gas.trace(camera, "density")                                   # integral
-gas.trace(camera, "temperature", weight="density")             # weighted mean
-gas.trace(camera, "density", operation="max")                  # largest value
-gas.trace(oz.Healpix(64), "density", per_solid_angle=True)     # mass per steradian
+gas.trace(camera, "density")  # integral
+gas.trace(camera, "temperature", weight="density")  # weighted mean
+gas.trace(camera, "density", operation="max")  # largest value
+gas.trace(oz.Healpix(64), "density", per_solid_angle=True)  # mass per steradian
 ```
 
 **Light.** `radiate` solves emission and absorption from the observer outwards, without scattering. You

@@ -9,7 +9,7 @@ reopened each time. All codes returned the same cell count and density sum.
 
 | Code | First | Second |
 |---|---|---|
-| ozymandias 2.0.0.dev0 (16 threads) | 0.78 s | 0.23 s |
+| ozymandias, this version (16 threads) | 0.78 s | 0.23 s |
 | yt 4.4.4 | 2.27 s | 1.33 s |
 | pynbody 2.8.0 | 2.55 s | 1.77 s |
 | osyris 3.2.1 | not recorded | 16.00 s |

@@ -4,9 +4,9 @@
 
 ```python
 gas = ds.cells(ds.box(center, (50, "kpc")))
-g = gas.grid(["density", "temperature"], resolution=256)       # g["density"][i, j, k], x first
-g = gas.grid("temperature", weight="density", level=12)        # pixels are the cells of level 12
-dm = ds.particles("dm").grid("mass", resolution=256)           # mass per volume
+g = gas.grid(["density", "temperature"], resolution=256)  # g["density"][i, j, k], x first
+g = gas.grid("temperature", weight="density", level=12)  # pixels are the cells of level 12
+dm = ds.particles("dm").grid("mass", resolution=256)  # mass per volume
 ```
 
 Each cell is shared among the pixels it overlaps in proportion to the volume in each, so the mass of a density is kept:
@@ -23,8 +23,8 @@ No function replaces an existing file unless `replace=True`. Fields can be expre
 ### ParaView
 
 ```python
-oz.export.vtk("gas.vtkhdf", gas, {"density": "g/cm**3", "velocity": "km/s"}, length="kpc")   # the mesh itself
-oz.export.vtk("grid.vtkhdf", g, length="kpc")                                                # an image: best for volume rendering
+oz.export.vtk("gas.vtkhdf", gas, {"density": "g/cm**3", "velocity": "km/s"}, length="kpc")  # the mesh itself
+oz.export.vtk("grid.vtkhdf", g, length="kpc")  # an image: best for volume rendering
 oz.export.vtk("stars.vtkhdf", ds.particles("star"), ["mass"], length="kpc")
 ```
 
@@ -33,10 +33,22 @@ Numbers are float32, or float64 if their range needs it. Regions across a period
 ### SKIRT 9
 
 ```python
-oz.export.skirt("gas.txt", gas, {"mass density": "density", "metallicity": "metallicity",
-                                 "temperature": "temperature", "velocity": "velocity"})
-oz.export.skirt("stars.txt", stars, {"initial mass": "birth_mass", "metallicity": "metallicity", "age": "age"},
-                size="50 * unit('pc') * mass / mass")
+oz.export.skirt(
+    "gas.txt",
+    gas,
+    {
+        "mass density": "density",
+        "metallicity": "metallicity",
+        "temperature": "temperature",
+        "velocity": "velocity",
+    },
+)
+oz.export.skirt(
+    "stars.txt",
+    stars,
+    {"initial mass": "birth_mass", "metallicity": "metallicity", "age": "age"},
+    size="50 * unit('pc') * mass / mass",
+)
 ```
 
 The left side is SKIRT's name for a column, the right side your field. The function knows the order and units of:
@@ -52,15 +64,15 @@ and no other. Positions are relative to the centre of the region.
 ### DisPerSE
 
 ```python
-oz.export.disperse("dm.ND", ds.particles("dm"), length="Mpc", fraction=0.1)     # for delaunay_3D
-oz.export.disperse("density.ND", g, "density", length="Mpc")                    # for mse
+oz.export.disperse("dm.ND", ds.particles("dm"), length="Mpc", fraction=0.1)  # for delaunay_3D
+oz.export.disperse("density.ND", g, "density", length="Mpc")  # for mse
 ```
 
 These are binary NDfield files, which record the box. `text=True` writes a table of positions instead: DisPerSE then takes the
 extent of the points as the box, which is wrong for `-periodic`. DisPerSE accepts periodic boundaries only in cubic boxes.
 
 DisPerSE takes the column names from the first line only, and skips rows with another number of columns. The particle files of
-version 1 begin with a comment, and their second line has five words for three columns. To use them, replace both lines by
+the Fortran version begin with a comment, and their second line has five words for three columns. To use them, replace both lines by
 `# px py pz`.
 
 ### Tables
