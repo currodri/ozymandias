@@ -1228,6 +1228,9 @@ module hydro_commons
             temperature = var(0,hvar%ids(2)) / var(0,hvar%ids(1)) * local_mu
         end if
         if (temperature < 0d0) then
+            print*,'WARNING: negative temperature, setting to Tmin'
+            print*,'Pthermal = ',var(0,hvar%ids(2))
+            print*,'Density = ',var(0,hvar%ids(1))
             temperature = Tmin
         endif
     end function temperature
