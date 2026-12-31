@@ -1,8 +1,8 @@
-"""A flight to the densest point of an output, around it, and out on the other side.
+"""A flight to the place where the stars of a cloud are most crowded, around it, and out on the other side.
 
-    python examples/fly_through.py OUTPUT FILM.mp4 [SIZE_PC]
+    python examples/fly_through.py OUTPUT FILM.mp4 [SIZE]
 
-SIZE_PC scales the path: 1 suits a cloud a few parsecs wide.
+SIZE scales the path: 1 suits a cloud about 7 pc wide. Without sinks, the flight goes to the densest point.
 """
 
 import sys
@@ -12,18 +12,34 @@ import numpy as np
 import ozymandias as oz
 from ozymandias.movies import Panel, fly_through
 
-# From the densest point, in units of SIZE_PC
-PATH = [(-1.5, -1.9, 0.9), (-0.2, -0.7, 0.35), (0.16, -0.12, 0.07), (0.12, 0.2, 0.03),
-        (-0.5, 0.75, -0.2), (-1.9, 0.9, -0.5)]  # fmt: skip
+# From the target, in pc
+PATH = [
+    (-6.5, -8.5, 4),
+    (-1.6, -3.2, 1.4),
+    (0.45, -0.6, 0.3),
+    (0.45, 0.6, 0.1),
+    (-1.6, 2.6, -0.8),
+    (-7, 5, -2.5),
+]
+
+
+def target(ds, cells, reach):
+    """The sink with most others within `reach`, or the densest cell."""
+    sinks, _ = ds.sinks()
+    if len(sinks.get("x", ())) == 0:
+        densest = np.argmax(cells["density"])
+        return np.array([cells[a].to_value("code_length")[densest] for a in "xyz"])
+    places = np.stack([sinks[a] for a in "xyz"], axis=1)
+    apart = np.linalg.norm(places[:, None] - places[None], axis=2)
+    return places[np.argmax((apart < reach).sum(axis=1))]
 
 
 def main(output, film, size=1.0):
     ds = oz.load(output)
     ds.define("n_H", "0.76 * density / m_p", "cm**-3")
     cells = ds.cells()
-    densest = np.argmax(cells["density"])
-    core = np.array([cells[a].to_value("code_length")[densest] for a in "xyz"])
     unit = float(ds.length((float(size), "pc")))
+    core = target(ds, cells, 0.3 * unit)
     fly_through(
         cells,
         [core + unit * np.array(p) for p in PATH],
@@ -32,9 +48,10 @@ def main(output, film, size=1.0):
         look_at=core,
         pace="zoom",
         seconds=14,
-        fps=30,
-        samples=3,
-        quality=25,
+        fps=24,
+        samples=2,
+        quality=22,
+        sinks=True,
     )
 
 

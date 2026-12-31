@@ -1,10 +1,10 @@
-# Dust in a cloud and around a star
+# Dust around a star and in a cloud
 
-Two simulations that follow dust as grains of two sizes and two materials, and PAHs, all as fractions of the gas mass: the
-collapsing cloud of the [gallery](../gallery.md), and a turbulent box with a source of ionising light in the middle. The outputs
-are too large to run during the build of these pages, so the figures were made once by
-[`examples/dust.py`](https://github.com/currodri/ozymandias/blob/master/examples/dust.py), in about 20 seconds. The code on
-this page is taken from that file.
+Two large simulations that follow dust and PAHs as fractions of the gas mass. In the first, a massive star lights up in
+turbulent gas: 7.8 million cells, with grains of 15 sizes and materials. The second is a cloud that forms a cluster of stars:
+47 million cells, with grains of two sizes and two materials. The outputs are too large to run during the build of these
+pages, so the figures were made once. The code on this page is taken from
+[`examples/dust.py`](https://github.com/currodri/ozymandias/blob/master/examples/dust.py).
 
 ## Say what the bins are
 
@@ -17,10 +17,10 @@ the units that the output does not give:
 :end-before: "# [define end]"
 ```
 
-## Grains around an ionised bubble
+## Grains around a massive star
 
-A slice through the source, 25 pc wide. Dust drifts through the gas here: it gathers in the shell of the bubble, where most
-of it is in large grains, and leaves the middle. PAHs are destroyed where the gas is ionised.
+The box is 25 pc wide and was stirred for 9 Myr before the star was lit in the middle. These are slices through the star
+0.28 Myr later, of the whole box and of the 9 pc around it:
 
 ```{literalinclude} ../../examples/dust.py
 :language: python
@@ -28,23 +28,42 @@ of it is in large grains, and leaves the middle. PAHs are destroyed where the ga
 :end-before: "# [bubble end]"
 ```
 
-![Hydrogen, ionised fraction, dust to gas ratio, share of small grains, PAHs, and large silicate over carbon](../images/dust_bubble.jpg)
+![The whole box: hydrogen, ionised fraction, dust to gas ratio, mean grain size, PAHs and mesh level](../images/dust_box.jpg)
 
-Profiles need no space: any field can take the place of the radius. At the same density, ionised gas has more dust and
-fewer PAHs:
+![The same around the star](../images/dust_bubble.jpg)
+
+Dust gathers in the thin wall of the bubble and in the fingers of dense gas that point into it. Light has destroyed most PAHs
+near the star. The mesh follows the wall, with cells of 0.02 pc.
+
+## Which grains gather in the wall
+
+The mass in each size, for gas of each kind. The largest grains that the gas holds in any number are four to five times more
+common at the front than in neutral gas, and the smallest are not:
 
 ```{literalinclude} ../../examples/dust.py
 :language: python
-:start-after: "# [drift]"
-:end-before: "# [drift end]"
+:start-after: "# [sizes]"
+:end-before: "# [sizes end]"
 ```
 
-![Dust and PAHs per gas mass with density, in all gas and in ionised gas](../images/dust_drift.png)
+![Mass of carbon and silicate grains by size in neutral gas, at the front, and in ionised gas](../images/dust_sizes.png)
 
-## Grains near young stars
+## The glow of the bubble
 
-The 0.3 pc around the most massive star of the collapsing cloud. Next to the stars, small carbon grains reach
-several times their usual share, and PAHs are fewer:
+Ionised gas shines with the square of its density, and the dust in front of it takes a part of the light:
+
+```{literalinclude} ../../examples/dust.py
+:language: python
+:start-after: "# [glow]"
+:end-before: "# [glow end]"
+```
+
+![Hydrogen and the glow of the ionised gas behind dust](../images/dust_glow.jpg)
+
+## Grains in the filaments of a cloud
+
+The cloud has made 103 stars (sink particles) in 7.1 Myr. This is the 0.8 pc around the place where they are most crowded. In the densest
+filaments small carbon grains reach several times their usual share, and PAHs are a few per cent fewer:
 
 ```{literalinclude} ../../examples/dust.py
 :language: python
@@ -52,7 +71,7 @@ several times their usual share, and PAHs are fewer:
 :end-before: "# [cloud end]"
 ```
 
-![Hydrogen, small carbon grains and PAHs around the most massive star](../images/dust_cloud.jpg)
+![Hydrogen, dust, small carbon grains and PAHs in the filaments of a cloud](../images/dust_cloud.jpg)
 
 ## The cloud as a dark nebula
 
@@ -72,6 +91,6 @@ so the thin parts turn brown and the filaments black. The extinction per gram is
 ![The whole cloud in front of a bright background](../images/dust_nebula_wide.jpg)
 :::
 :::{grid-item}
-![The filaments around the densest gas in front of a bright background](../images/dust_nebula_near.jpg)
+![Three parsecs around the cluster in front of a bright background](../images/dust_nebula_near.jpg)
 :::
 ::::

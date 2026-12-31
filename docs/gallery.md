@@ -29,13 +29,14 @@ Pressures, and the share of gravity that each one balances:
 
 ![Pressures with radius, and the share of gravity that each one balances](images/nut_support.png)
 
-## A flight into a collapsing cloud
+## A flight into a cloud that forms stars
 
-From 2.6 pc away to the densest point, around it, and out on the other side. The camera slows down as it comes closer:
+A cloud 7 pc across in 47 million cells, seen from outside, then from among its stars (the dots), and out on the other side.
+The camera slows down as it comes closer:
 
 ```{raw} html
 <video class="oz-film" autoplay muted loop playsinline controls poster="_static/cloud_flight.jpg"
-       aria-label="A camera flies into a collapsing cloud, around its densest point and out again">
+       aria-label="A camera flies into a cloud, around a group of young stars and out again">
   <source src="_static/cloud_flight.mp4" type="video/mp4">
 </video>
 ```
@@ -44,14 +45,14 @@ From 2.6 pc away to the densest point, around it, and out on the other side. The
 from ozymandias.movies import Panel, fly_through
 
 hydrogen = Panel("n_H", label="hydrogen")
-fly_through(ds.cells(), path, hydrogen, "cloud_flight.mp4", look_at=core, pace="zoom", seconds=14)
+fly_through(ds.cells(), path, hydrogen, "cloud_flight.mp4", look_at=core, pace="zoom", seconds=14, sinks=True)
 ```
 
 `examples/fly_through.py` has the whole script, and [this page](movies.md#flights) all the options.
 
 ## Dust
 
-The same cloud in front of starlight, reddened and hidden by its dust. [This page](tutorials/dust.md) has the code of the
+The cloud in front of starlight, reddened and hidden by its dust. [This page](tutorials/dust.md) has the code of the
 pictures in this section.
 
 ::::{grid} 1 1 2 2
@@ -61,17 +62,21 @@ pictures in this section.
 ![The whole cloud in front of a bright background](images/dust_nebula_wide.jpg)
 :::
 :::{grid-item}
-![The filaments around the densest gas in front of a bright background](images/dust_nebula_near.jpg)
+![Three parsecs around the cluster in front of a bright background](images/dust_nebula_near.jpg)
 :::
 ::::
 
-Dust in a turbulent box, around a bubble that a massive star ionised:
+Filaments where its stars form:
 
-![Hydrogen, ionised fraction, dust to gas ratio, share of small grains, PAHs, and large silicate over carbon](images/dust_bubble.jpg)
+![Hydrogen, dust, small carbon grains and PAHs in the filaments of a cloud](images/dust_cloud.jpg)
 
-Small carbon grains and PAHs around the most massive star of the cloud:
+A massive star in turbulent gas, 0.28 Myr after it was lit. Dust gathers in the wall of its bubble:
 
-![Hydrogen, small carbon grains and PAHs around the most massive star](images/dust_cloud.jpg)
+![Hydrogen, ionised fraction, dust to gas ratio, mean grain size, PAHs and mesh level around the star](images/dust_bubble.jpg)
+
+The gas in the whole box, and the glow of the bubble behind the dust:
+
+![Hydrogen and the glow of the ionised gas behind dust](images/dust_glow.jpg)
 
 ```{code-cell} python
 :tags: [remove-cell]

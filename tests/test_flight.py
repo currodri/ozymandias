@@ -78,6 +78,19 @@ def test_a_turn_on_the_spot(ds):
     np.testing.assert_allclose(np.cross(b, np.subtract(CORE, START)), 0, atol=1e-12)
 
 
+def test_looks_at_each_target_when_its_point_is_reached(ds):
+    way = [START, (0.2, 0.2, 0.8), (0.5, 0.3, 0.6), END]
+    other = (0.9, 0.9, 0.2)
+    f = Flight(
+        ds, way, "density", look_at=[CORE, CORE, other, other], seconds=20, fps=20, pace="even", **SMALL
+    )
+    x = places(f)
+    seen = x + np.array(f.distances)[:, None] * np.array([c.towards for c in f.cameras])
+    reached = [int(np.linalg.norm(x - p, axis=1).argmin()) for p in way]
+    np.testing.assert_allclose(seen[: reached[1]], np.tile(CORE, (reached[1], 1)), atol=1e-9)
+    np.testing.assert_allclose(seen[reached[2] + 1 :], np.tile(other, (399 - reached[2], 1)), atol=1e-9)
+
+
 def test_frames_are_what_the_rays_give(ds):
     cells = ds.cells()
     methods = {"density": "column", "pressure": "mean", "norm(velocity)": "max", "density**2": "light"}

@@ -160,6 +160,22 @@ def _check(camera):
         raise ValueError("samples is a whole number of rays per pixel axis")
 
 
+def _packed(table, fields, weight):
+    """Fields times weight, and the weight, side by side for each cell; with their units."""
+    key = tuple(fields), weight, table.ds.fields.version
+    if table.kept is not None and key in table.kept:
+        return table.kept[key]
+    columns, units = zip(*[table.column(f) for f in fields], strict=True)
+    weights = np.ones(len(table)) if weight is None else weights_of(table, weight)
+    values = np.empty((len(table), len(fields) + 1))
+    for q, c in enumerate(columns):
+        values[:, q] = c if weight is None else c * weights
+    values[:, -1] = weights
+    if table.kept is not None:
+        table.kept[key] = values, units
+    return values, units
+
+
 def trace(table, camera, fields, weight=None, operation="integral", per_solid_angle=False, backend=None,
           threads=None):  # fmt: skip
     if operation not in ("integral", "max"):
@@ -171,12 +187,7 @@ def trace(table, camera, fields, weight=None, operation="integral", per_solid_an
     _check(camera)
     fields = _names(fields)
     aim = camera.aim(table)
-    columns, units = zip(*[table.column(f) for f in fields], strict=True)
-    weights = np.ones(len(table)) if weight is None else weights_of(table, weight)
-    values = np.empty((len(table), len(fields) + 1))
-    for q, c in enumerate(columns):
-        values[:, q] = c if weight is None else c * weights
-    values[:, -1] = weights
+    values, units = _packed(table, fields, weight)
     tree = table.raytree
     arrays = tree.arrays(table, aim)
     pixels = int(np.prod(aim.shape))

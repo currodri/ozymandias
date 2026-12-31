@@ -43,12 +43,18 @@ than the box also show the other half of cells that cross its edge. Tilted or la
 does not expand), a scale bar and the colour bars are written on the images. It needs Matplotlib and returns a figure.
 
 ```python
-rows = [gas.project(["density", "speed"], weight="density", los=los, width=(width, "kpc"))
-        for los, width in (("faceon", (20, 20)), ("edgeon", (20, 10)))]
-fig = oz.picture(rows, [
-    oz.Panel("density", "gas", "g/cm**3", "magma"),
-    oz.Panel("speed", "speed", "km/s", "viridis", "linear", limits=(0, 300)),
-], circles=(8, "kpc"))
+rows = [
+    gas.project(["density", "speed"], weight="density", los=los, width=(width, "kpc"))
+    for los, width in (("faceon", (20, 20)), ("edgeon", (20, 10)))
+]
+fig = oz.picture(
+    rows,
+    [
+        oz.Panel("density", "gas", "g/cm**3", "magma"),
+        oz.Panel("speed", "speed", "km/s", "viridis", "linear", limits=(0, 300)),
+    ],
+    circles=(8, "kpc"),
+)
 fig.savefig("galaxy.png")
 ```
 
@@ -71,11 +77,11 @@ oz.use_style()
 fig, ax = plt.subplots()
 for name in ("P_thermal", "P_magnetic"):
     ax.loglog(p.centers.to("kpc"), p[name].to("erg/cm**3"), label=name)
-oz.label_lines(ax)                        # names at the ends of the lines instead of a legend
+oz.label_lines(ax)  # names at the ends of the lines instead of a legend
 
 fig, ax = plt.subplots()
 image = ax.pcolormesh(x, y, mass.T, norm=LogNorm(), cmap="magma_r")
-oz.colorbar(image, "mass [M⊙]")           # slim, above the axes, with its numbers inside
+oz.colorbar(image, "mass [M⊙]")  # slim, above the axes, with its numbers inside
 ```
 
 Axes are open, plots have little empty space, and the first five colours differ for every kind of colour vision. The typeface is

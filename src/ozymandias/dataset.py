@@ -237,6 +237,7 @@ class _Table:
         self._version = ds.fields.version
         self._kdtree = None
         self._raytree = None
+        self.kept = None  # a dictionary while many views of the same fields are made
 
     def __repr__(self):
         return f"<{len(self):,} {'cells' if hasattr(self, 'is_mesh') else 'particles'} of {self.ds!r}>"

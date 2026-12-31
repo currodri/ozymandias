@@ -99,7 +99,7 @@ class Flight:
             raise ValueError("the pace 'zoom' needs look_at")
         n = max(round(seconds * self.fps), 2)
         curve, slope = _curve(points)
-        gaze = _curve(targets)[0] if targets is not None else None
+        gaze = _gaze(points, targets) if targets is not None else None
 
         # Share of the time that has passed at each place
         s = np.linspace(0, 1, 4001)
@@ -202,6 +202,16 @@ class Flight:
         return x[:, 0] / -x[:, 2] * distance, x[:, 1] / -x[:, 2] * distance, mass
 
 
+def _gaze(points, targets):
+    """What to look at along the way: each target when its point is reached, held where two are the same."""
+    from scipy.interpolate import PchipInterpolator
+
+    steps = np.linalg.norm(np.diff(points, axis=0), axis=1)
+    if not steps.all():  # a turn on the spot
+        steps = np.ones(len(steps))
+    return PchipInterpolator(np.concatenate([[0], np.cumsum(steps)]) / steps.sum(), targets)
+
+
 def _curve(points):
     """Position and slope at a share 0 to 1 of the way through ``points``."""
     if len(points) == 2:
@@ -251,7 +261,11 @@ def fly_through(cells, path, panels, out, *, method="column", weight=None, absor
         raise OSError(
             f"the frames need {1.5 * need / 1e9:.1f} GB in {there}; choose another place with frames="
         )
-    return make_movie(flight, panels, out, fps=fps, **movie)
+    flight.cells.kept = {}
+    try:
+        return make_movie(flight, panels, out, fps=fps, **movie)
+    finally:
+        flight.cells.kept = None
 
 
 def place(cells, text):
