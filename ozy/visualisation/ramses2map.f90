@@ -190,6 +190,7 @@ module obs_instruments
         xform_max = (/ (min(1D0,xform_max(i)), i=1,3) /)
 
         bbox%name = 'cube'
+        bbox%axis = cam%region_axis
         bbox%xmin = xform_min(1);bbox%ymin = xform_min(2);bbox%zmin = xform_min(3)
         bbox%xmax = xform_max(1);bbox%ymax = xform_max(2);bbox%zmax = xform_max(3)
     end subroutine get_bounding_box
@@ -2042,9 +2043,9 @@ module maps
             
             ! Get camera resolution
             call get_map_size(cam,n_map)
-            dx = (bbox%xmax-bbox%xmin)/n_map(1)
+            dx = (bbox%xmax-bbox%xmin)/n_map(1) 
             dy = (bbox%ymax-bbox%ymin)/n_map(2)
-            dcell = (/dx,dy,0D0/)
+            dcell = (/dx * sim%boxlen,dy * sim%boxlen,0D0/)
     
             ! Allocate toto
             allocate(proj%map(1:proj%nfilter,1:proj%nvars,1:proj%nwvars,0:n_map(1)-1,0:n_map(2)-1))
