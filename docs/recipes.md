@@ -24,7 +24,15 @@ assumptions that are yours to check.
 ## Cooling from the table of RAMSES
 
 `recipes/convert_cooling.py` turns the `cooling_*.out` file of an output into the table used here.
+This file and `gas.toml` both define `mu` and `temperature`. To use the table's after loading the other, write
+`ds.fields.load("cooling.toml", replace=True)`.
 
 ```{literalinclude} ../recipes/cooling.toml
+:language: toml
+```
+
+## Dust of two sizes
+
+```{literalinclude} ../recipes/dust.toml
 :language: toml
 ```

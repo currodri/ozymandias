@@ -17,3 +17,33 @@ expr = "pressure / magnetic_pressure"
 [fields.cosmic_ray_energy_density]
 expr = "non_thermal_pressure_01 / (gamma_cr - 1)"
 units = "erg/cm**3"
+# |div B| of a cell times its size, over the field strength. Zero to rounding in a healthy run.
+[fields.divergence_error]
+expr = "abs(dot(B_right - B_left, vec(1, 1, 1))) / norm(magnetic_field)"
+
+# Cosmic rays. "non_thermal_pressure_01" is their pressure.
+[fields.cosmic_ray_share]                                        # over the thermal pressure
+expr = "non_thermal_pressure_01 / pressure"
+[fields.effective_mach_number]                                   # with cosmic rays in the sound speed
+expr = "speed / sqrt((gamma * pressure + gamma_cr * non_thermal_pressure_01) / density)"
+[fields.electron_density]                                        # ionised hydrogen and helium
+expr = "0.5 * (1 + X_H) * density / m_p"
+units = "1/cm**3"
+# Hadronic and Coulomb collisions (Guo & Oh 2008): what cosmic rays lose, and the part that heats the gas
+[fields.cosmic_ray_collision_loss]
+expr = "7.51e-16 * unit('cm**3/s') * electron_density * cosmic_ray_energy_density"
+units = "erg/cm**3/s"
+[fields.cosmic_ray_collision_heating]
+expr = "2.63e-16 * unit('cm**3/s') * electron_density * cosmic_ray_energy_density"
+units = "erg/cm**3/s"
+# Streaming at the Alfven speed heats the gas. Only if the run has streaming and its heating switched on.
+[fields.cosmic_ray_streaming_heating]
+expr = "abs(dot(magnetic_field, grad(non_thermal_pressure_01))) / sqrt(4 * pi * density)"
+units = "erg/cm**3/s"
+[fields.cosmic_ray_loss_time]
+expr = "cosmic_ray_energy_density / (cosmic_ray_collision_loss + cosmic_ray_streaming_heating)"
+units = "Myr"
+# Both kinds of heating lower the net cooling:
+#     net_cooling_rate - cosmic_ray_collision_heating - cosmic_ray_streaming_heating     (see cooling.toml)
+[fields.cosmic_ray_gradient_angle]                               # |cos| between grad P_cr and B
+expr = "abs(dot(magnetic_field, grad(non_thermal_pressure_01))) / (norm(magnetic_field) * norm(grad(non_thermal_pressure_01)))"

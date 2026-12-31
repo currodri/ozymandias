@@ -23,8 +23,34 @@ quantities are built in.
 
 `ds.particles(kind=None, region=None)` returns particles; `ds.particle_types` lists the kinds that are stored apart.
 RAMSES puts all of them in one file, so there `ds.particles()` gives everything, and `"dm"`, `"star"`, `"cloud"` and
-`"debris"` select by the `family` column. Outputs older than that column need a filter of your own, for example
-`ds.particles().where("birth_time != 0")` for stars.
+`"debris"` select by the `family` column. In outputs older than that column, stars are the particles with a birth time,
+and the clouds around sinks are those with a negative identity.
+
+### Ages and star formation rates
+
+`birth_time` is returned as stored. `ds.age` turns it into an age:
+
+```python
+stars = ds.particles("star")
+age = ds.age(stars.raw("birth_time"))
+rate = stars["mass"][age.to_value("Myr") < 100].sum().to("Msun") / ds.quantity(100, "Myr")
+```
+
+Cosmological runs store one of two times: "conformal" by default, or "proper" if the namelist has `use_proper_time` or
+`rt_star`. The values themselves usually decide. If they cannot, the namelist does. Pass `clock="proper"` or
+`clock="conformal"` to insist on one.
+
+The rate above uses present masses. Stars lose mass to supernovae, so use the column `initial_mass` if your output
+has one. If not, a star past its supernova formed with `mass / (1 - eta_sn)`, with `eta_sn` from the namelist.
+
+### Choosing particles by identity, and leaving regions out
+
+```python
+followed = stars.where(np.isin(stars.raw("identity"), identities))
+smooth = ds.particles("dm", halo).outside([ds.sphere(x, r) for x, r in subhalos])
+```
+
+`where` takes a condition or an array with True or False for each row. Both also work on cells.
 
 `ds.sinks()` gives `(columns, units)` of the sink file.
 
@@ -52,6 +78,28 @@ match its own header raises an error naming the file.
 Older RAMSES-RT versions write no list of the RT fields. They are then named from the
 number of photon groups: `photon_flux_01` (c N), `photon_flux_01_x` (the flux), and so on.
 
+## What differs between simulations
+
+These are cases met so far. Precision, old descriptors and missing columns are handled when reading. The rest is
+about what the numbers mean, which no file says.
+
+| Simulation or version | What to know |
+|---|---|
+| Before particle families, such as NUT and NewHorizon | Stars and dark matter are told apart by birth time |
+| NewHorizon | No initial mass of stars: see the rates above |
+| SPHINX | Gas and gravity in single precision, and proper birth times |
+| NUT | The descriptor calls the pressure `thermal_pressure`, the cosmic-ray pressure `non_thermal_pressure_1`, and gives metallicity no name |
+| Runs with cosmic rays | Some cells are spuriously cold, and a few have negative pressure: set `coldest` in `cooling.toml` |
+| Runs with two sizes of dust | Some store silicates by their silicon alone: see `dust.toml` |
+| Runs with radiation | The reduced speed of light can change with level, as `rt_c_fraction` in `info_rt_*.txt` shows |
+
+For names that differ from those in the [recipes](recipes.md), define the usual one before loading them:
+
+```python
+ds.define("pressure", "thermal_pressure", "code_pressure")
+ds.fields.load("recipes/gas.toml")
+```
+
 ## Which files are read
 
 RAMSES gives each oct to the CPU that owns the centre of its parent cell. The
@@ -63,7 +111,6 @@ keys, so it opens few unnecessary files and never misses one.
 - mini-ramses: every file is read whatever the region.
 - Bisection, planar and angular orderings: every file is read.
 - Binary sink files are not read yet; `sink_*.csv` files are.
-- `birth_time` is returned as stored. In cosmological runs that is conformal time.
 
 ## Adding a format
 

@@ -1,22 +1,43 @@
 # Net cooling from a RAMSES equilibrium table. First convert the table of your output:
 #     python recipes/convert_cooling.py output_00017/cooling_00017.out cooling_tables
-# and keep that folder next to this file. Left out: Compton terms and the self-shielding
-# of the UV background, which RAMSES applies on top. Metallicity must be a mass fraction.
+# and keep that folder next to this file. Metallicity must be a mass fraction.
+# Set self_shielding = 1 if the namelist of the run has self_shielding = .true.
 [params]
 X_H = 0.76
 Z_sun = 0.02
+self_shielding = 0
+coldest = 0          # lowest T/mu in K, if above 0: 15 suits cosmic-ray runs, where some cells turn spuriously cold
 [fields.n_H]
 expr = "X_H * density / m_p"
 units = "1/cm**3"
+# RAMSES dims the ultraviolet background by looking the table up at a higher density
+[fields.shielded_n]
+expr = "n_H / where(self_shielding > 0, max(exp(-100 * n_H * unit('cm**3')), 1e-20), 1)"
+units = "1/cm**3"
 [fields.log_n]
-expr = "log10(n_H / unit('1/cm**3'))"
+expr = "log10(shielded_n / unit('1/cm**3'))"
+[fields.T_over_mu]
+expr = "where(coldest > 0, max(pressure / density * m_p / k_B, coldest * unit('K')), pressure / density * m_p / k_B)"
+units = "K"
 [fields.log_T]
-expr = "log10(pressure / density * m_p / k_B / unit('K'))"      # T / mu, as in the table
+expr = "log10(T_over_mu / unit('K'))"
+[fields.compton_cooling_rate]                                    # against the microwave background
+expr = """n_H * unit("erg/s") * (10**interp("cooling_tables/cool_com.npz", log_n, log_T)
+          - 10**interp("cooling_tables/heat_com.npz", log_n, log_T))"""
+units = "erg/cm**3/s"
 [fields.net_cooling_rate]
 expr = """n_H**2 * unit("erg*cm**3/s") * (10**interp("cooling_tables/cool.npz", log_n, log_T)
           + metallicity / Z_sun * 10**interp("cooling_tables/metal.npz", log_n, log_T)
-          - 10**interp("cooling_tables/heat.npz", log_n, log_T))"""
+          - 10**interp("cooling_tables/heat.npz", log_n, log_T)) + compton_cooling_rate"""
 units = "erg/cm**3/s"
-[fields.cooling_time]
+[fields.cooling_time]                                            # negative where the gas is heated
 expr = "1.5 * pressure / net_cooling_rate"
 units = "Myr"
+[fields.mu]
+expr = "interp('cooling_tables/mu.npz', log_n, log_T)"
+[fields.temperature]
+expr = "mu * T_over_mu"
+units = "K"
+# HI over all hydrogen, in equilibrium. Only for runs that do not follow the ionisation themselves.
+[fields.neutral_fraction]
+expr = "10**interp('cooling_tables/HI.npz', log_n, log_T)"

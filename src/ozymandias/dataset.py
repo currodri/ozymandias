@@ -14,9 +14,15 @@ from .fields.registry import FieldSet, condition
 from .io.base import find_reader
 from .mesh.tree import Tree
 from .parallel import num_threads, thread_map
-from .select.regions import Box, Cylinder, Everything, Sphere
+from .select.regions import Box, Cylinder, Everything, Region, Sphere
 
 FAMILIES = {"dm": 1, "star": 2, "cloud": 3, "debris": 4}  # numbers in RAMSES particle files
+# Before RAMSES wrote families: stars have a birth time, and clouds around sinks a negative identity
+UNMARKED = {
+    "dm": "birth_time == 0 and identity > 0",
+    "star": "birth_time != 0",
+    "cloud": "birth_time == 0 and identity < 0",
+}
 
 
 def load(path, config=None, fields=None, threads=None):
@@ -103,6 +109,16 @@ class Dataset:
     def time(self):
         """Time of the output."""
         return self.quantity(self.meta.time, "code_time")
+
+    def age(self, birth_time, clock=None):
+        """Ages of stars from ``birth_time`` as stored. In cosmological runs, NaN for what was never born.
+
+        Such runs store "conformal" or "proper" times. By default the values decide, then ``use_proper_time``
+        or ``rt_star`` in the namelist. ``clock`` insists on one.
+        """
+        from .clock import ages
+
+        return ages(self, birth_time, clock)
 
     @property
     def center(self):
@@ -201,7 +217,7 @@ class Dataset:
 
     def particles(self, kind=None, region=None, frame=None, threads=None):
         """Particles of one type. RAMSES keeps all in one file: "dm", "star", "cloud" and "debris" then
-        select by the ``family`` it gives them."""
+        select by the ``family`` it gives them, or in older outputs by birth time and sign of the identity."""
         kinds = self.particle_types
         if kind is None:
             if not kinds:
@@ -213,6 +229,8 @@ class Dataset:
                 return self.particles("particles", region, frame, threads).where(
                     f"family == {FAMILIES[kind]}"
                 )
+            if kind in UNMARKED and {"birth_time", "identity"} <= set(mixed):
+                return self.particles("particles", region, frame, threads).where(UNMARKED[kind])
             raise ValueError(f"no particle type {kind!r}; this output has {kinds}")
         return Particles(self, kind, region, frame, threads or self.threads)
 
@@ -307,11 +325,24 @@ class _Table:
         return unyt.unyt_array(values, unit, registry=self.ds.units)
 
     def where(self, test):
-        """The rows that satisfy a condition, e.g. ``"density > 1e-24 * unit('g/cm**3')"``."""
-        mask = self._run(self._compile(condition(test)))
-        if mask.dtype != bool:
-            raise ValueError(f"{test!r} is not a condition")
+        """The rows that satisfy a condition, e.g. ``"density > 1e-24 * unit('g/cm**3')"``.
+
+        An array with True or False for each row also works: ``np.isin(stars.raw("identity"), chosen)``.
+        """
+        mask = self._run(self._compile(condition(test))) if isinstance(test, str) else np.asarray(test)
+        if mask.dtype != bool or mask.shape != (len(self),):
+            raise ValueError(f"{test if isinstance(test, str) else 'array'!r} is no condition for each row")
         return Subset(self, np.flatnonzero(mask))
+
+    def outside(self, regions):
+        """The rows in none of the regions, such as ``[ds.sphere(x, r) for x, r in subhalos]``."""
+        regions = [regions] if isinstance(regions, Region) else list(regions)
+        keep = np.ones(len(self), bool)
+        axes = "xyz"[: self.ds.meta.ndim]
+        x = np.stack([self._coordinate(a) for a in axes], 1) if regions else None
+        for region in regions:
+            keep[keep] = ~region.contains(x[keep])
+        return Subset(self, np.flatnonzero(keep))
 
     def column(self, name):
         """(numbers, unit) of a field or expression that gives one number per row."""

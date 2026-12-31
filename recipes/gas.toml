@@ -28,3 +28,6 @@ units = "erg"
 [fields.angular_momentum]
 expr = "cross(offset, velocity - bulk_velocity)"
 units = "kpc*km/s"
+[fields.jeans_length]                                            # isothermal
+expr = "sqrt(pi * pressure / (G * density**2))"
+units = "pc"

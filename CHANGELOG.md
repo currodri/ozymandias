@@ -13,3 +13,5 @@ See [From the Fortran version](docs/migration.md).
 - Catalogues of the Fortran version, HaloMaker, TreeMaker and VELOCIraptor; a store of results that remembers their origin.
 - Halo finders (AdaptaHOP and friends-of-friends) and merger trees.
 - Movies, a 3D viewer, and files for SKIRT, DisPerSE and ParaView.
+- Ages of stars from the birth times of any RAMSES run, particles by identity, and regions without their subhalos.
+- Recipes for cooling with self-shielding and Compton terms, cosmic-ray heating and losses, and dust stored as silicon.

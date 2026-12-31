@@ -285,6 +285,17 @@ def test_recipes(output):
     np.testing.assert_allclose(cells["magnetic_pressure"].to_value("erg/cm**3"), want, rtol=1e-12)
     va = np.sqrt((b**2).sum(1) / (4 * np.pi * cells["density"].to_value("g/cm**3"))) / 1e5
     np.testing.assert_allclose(cells["alfven_speed"].to_value("km/s"), va, rtol=1e-12)
+    ecr = 3 * cells["non_thermal_pressure_01"].to_value("erg/cm**3")
+    n_e = 0.88 * cells["density"].to_value("g/cm**3") / M_P.to_value("g")
+    slope = cells.eval("grad(non_thermal_pressure_01)", "erg/cm**4").v
+    streaming = np.abs((b * slope).sum(1)) / np.sqrt(4 * np.pi * cells["density"].to_value("g/cm**3"))
+    np.testing.assert_allclose(cells["cosmic_ray_streaming_heating"].v, streaming, rtol=1e-9)
+    want = ecr / (7.51e-16 * n_e * ecr + streaming)
+    np.testing.assert_allclose(cells["cosmic_ray_loss_time"].to_value("s"), want, rtol=1e-6)
+    p, pcr, rho = (cells.raw(k) for k in ("pressure", "non_thermal_pressure_01", "density"))
+    speed = np.sqrt(sum(cells.raw(f"velocity_{a}") ** 2 for a in "xyz"))
+    want = speed / np.sqrt((5 / 3 * p + 4 / 3 * pcr) / rho)
+    np.testing.assert_allclose(cells["effective_mach_number"], want, rtol=1e-9)
 
 
 def test_speed_close_to_hand_written(ds):
@@ -373,7 +384,10 @@ def test_cooling_recipe(tmp_path):
 
     n, t = np.linspace(-10, 6, 9), np.linspace(-2, 9, 12)
     tables = [np.asfortranarray(-25 + k + 0.1 * n[:, None] + 0.2 * t) for k in range(11)]
+    tables[10] = np.full((9, 12), 0.6, order="F")
+    species = np.stack([n[:, None] - k + 0 * t for k in range(6)], 2)
     body = record(np.array([9, 12], np.int32)) + record(n) + record(t) + b"".join(map(record, tables))
+    body += record(np.asfortranarray(species))
     (tmp_path / "cooling_00001.out").write_bytes(body)
     script = str(RECIPES / "convert_cooling.py")
     subprocess.run(
@@ -386,8 +400,24 @@ def test_cooling_recipe(tmp_path):
     n_h = 0.76 * cells["density"].to_value("g/cm**3") / M_P.to_value("g")
     t = (cells["pressure"] / cells["density"] * M_P / K_B).to_value("K")
     slope = 0.1 * np.log10(n_h) + 0.2 * np.log10(t)
-    want = n_h**2 * 10**slope * (1e-25 + cells.raw("metallicity") / 0.02 * 1e-21 - 1e-24)
+    zsun = cells.raw("metallicity") / 0.02
+    want = n_h**2 * 10**slope * (1e-25 + zsun * 1e-21 - 1e-24 + (1e-23 - 1e-22) / n_h)
     np.testing.assert_allclose(cells["net_cooling_rate"].v, want, rtol=1e-9)
+    np.testing.assert_allclose(cells["neutral_fraction"], 0.1, rtol=1e-9)
+    np.testing.assert_allclose(cells["temperature"].to_value("K"), 0.6 * t, rtol=1e-9)
+    # The coldest cells can be raised to a chosen T/mu
+    text = (tmp_path / "cooling.toml").read_text()
+    floor = float(np.median(t))
+    (tmp_path / "floor.toml").write_text(text.replace("coldest = 0 ", f"coldest = {floor!r} "))
+    warm = oz.load(path, fields=tmp_path / "floor.toml").cells()
+    np.testing.assert_allclose(warm["temperature"].to_value("K"), 0.6 * np.maximum(t, floor), rtol=1e-9)
+    # Shielded gas is looked up at a higher density, up to the edge of the table
+    (tmp_path / "shielded.toml").write_text(text.replace("self_shielding = 0", "self_shielding = 1"))
+    shielded = oz.load(path, fields=tmp_path / "shielded.toml").cells()
+    seen = np.minimum(n_h / np.maximum(np.exp(-n_h / 0.01), 1e-20), 1e6)
+    assert seen.max() > 1.1 * n_h[np.argmax(seen)]
+    np.testing.assert_allclose(shielded["net_cooling_rate"].v, want * (seen / n_h) ** 0.1, rtol=1e-9)
+    np.testing.assert_allclose(shielded["neutral_fraction"], 0.1, rtol=1e-9)
 
 
 def test_force_recipe(tmp_path):

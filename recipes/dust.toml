@@ -1,0 +1,14 @@
+# Dust in runs that store silicate grains by their silicon alone, such as those of Y. Dubois with two grain
+# sizes. Silicon is 0.163 of the mass of a silicate grain there. Check your run first: others store the
+# whole mass, and then there is nothing to divide by. Rename the fractions to those of your output.
+[params]
+silicon_in_silicate = 0.163
+[fields.carbon_dust]
+expr = "CSmall_fraction + CLarge_fraction"
+[fields.silicate_dust]
+expr = "(SilSmall_fraction + SilLarge_fraction) / silicon_in_silicate"
+[fields.dust_to_gas]
+expr = "carbon_dust + silicate_dust"
+[fields.small_to_large]
+expr = """(CSmall_fraction + SilSmall_fraction / silicon_in_silicate)
+          / (CLarge_fraction + SilLarge_fraction / silicon_in_silicate)"""

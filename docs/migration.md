@@ -31,6 +31,8 @@ compiler, and shares no code with it. Install them in separate environments.
 | `compute_profile_hydro(group, file, "r_sphere", ...)` | `gas.profile("radius", fields, weight=...)` |
 | `compute_histogram_hydro(...)` | `gas.histogram([x, y], weight=...)` |
 | `integrate_hydro(...)` | `gas.sum(field)`, `gas.mean(field, weight)` |
+| `sfr_100`, `age` of stars | [`ds.age(stars.raw("birth_time"))`](reading.md#ages-and-star-formation-rates) |
+| `remove_subs=True`, tag files | `particles.outside(spheres)`, `particles.where(np.isin(...))` |
 | `compute_flows(group, file, "outflow", ...)` | `gas.flux(field, radius, thickness, direction="out")` |
 | `unigrid_amr(...)` | `gas.grid(fields, resolution=...)` |
 | `export2skirt`, `export2disperse`, `basicexport2txt` | `oz.export.skirt`, `oz.export.disperse`, `oz.export.text` |
@@ -56,11 +58,18 @@ took the velocity and angular momentum of the galaxy for this, unless told other
 
 ## Numbers that will differ
 
-These are errors of the Fortran version, found by reading its source. Version 3 is tested against exact solutions instead.
+These are errors that the Fortran version had until December 2026. They are now corrected on the `v1.0` branch, except for
+all-sky maps, which do not work there. Results made before then keep them. Version 3 is tested against exact solutions instead.
 
 | In the Fortran version | Effect |
 |---|---|
 | Gradients beside cells of the same level | 1.5 times too small, and with the opposite sign. Ratios of a gradient to gravity keep the factor of 1.5 |
+| Star formation rates in recent catalogues | the mass of young stars in code units, labelled as Msun/yr |
+| Temperature and entropy without radiation | density and pressure swapped when reading the mean molecular weight |
+| `net_cooling`, cooling times | wrong interpolation, and Compton terms from the wrong table |
+| Energy densities, cooling and heating rates | a unit 4 pi too large |
+| Densities of HI, HII and hydrogen | the hydrogen fraction is missing |
+| Maps | cells half a cell off, and columns that smoothing does not conserve |
 | `kinetic_energy` | uses the speed instead of its square |
 | `grav_magpfrsphere*` | divides by the radial magnetic field |
 | `escape_velocity` | not a number where the potential is negative |
